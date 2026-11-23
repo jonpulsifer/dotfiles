@@ -17,3 +17,5 @@ temp
 .claude/worktrees/
 .claude/settings.local.json
 .agent/
+
+**/.claude/settings.local.json
