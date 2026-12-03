@@ -6,6 +6,7 @@
 "~/.vimrc" = { source = ".vimrc" }
 "~/.config/.bunfig.toml" = { source = ".config/.bunfig.toml" }
 "~/.config/ghostty/config" = { source = ".config/ghostty/config" }
+"~/.config/rex/init.lua" = { source = ".config/rex/init.lua" }
 "~/.ssh/config" = { source = ".ssh/config" }
 "~/.gnupg/gpg.conf" = { source = ".gnupg/gpg.conf" }
 "~/.config/mise/config.toml" = { source = "mise/global.toml" }
