@@ -19,6 +19,9 @@ brew "ripgrep"
 brew "sd"
 brew "uv"
 
+# containers
+brew "colima"
+
 unless work
   tap "peonping/tap"
   brew "peonping/tap/peon-ping"
