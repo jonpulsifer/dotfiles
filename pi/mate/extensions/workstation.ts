@@ -11,11 +11,7 @@ const MEMORY = join(
   homedir(),
   'src/github.com/jonpulsifer/infra/apps/mate/profile/memory.md',
 );
-const FILES = [
-  join(PACKAGE, 'persona.md'),
-  MEMORY,
-  join(PACKAGE, 'workstation.md'),
-];
+const FILES = [MEMORY, join(PACKAGE, 'workstation.md')];
 
 function read(file: string): string {
   try {
