@@ -5,7 +5,7 @@ Guidance for AI coding agents working in this directory.
 ## Repository overview
 
 mise-managed dotfiles (`mise bootstrap`): zsh (one `.zshrc` everywhere; pure + plugins from the mise `http:` backend, or from home-manager under `~/.local/share/zsh/plugins` on NixOS),
-PowerShell 7 on Windows (`windows/`), tmux, vim, git, Homebrew / Nix (home-manager) / WinGet / Mise tooling, SSH, GPG, Ghostty, and agent skill deployment.
+PowerShell 7 on Windows (`windows/`), tmux, vim, git, Homebrew / Nix (home-manager) / WinGet / Mise tooling, SSH, GPG, Ghostty, Rex, and agent skill deployment.
 
 ## Development tools
 
