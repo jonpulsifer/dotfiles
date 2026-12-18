@@ -7,20 +7,17 @@ _.file = { path = '~/.config/mise/secrets.env', redact = true }
 
 [tools]
 bun = "latest"
-helix = "latest"
-herdr = "latest"
-worktrunk = "latest"
 
-kubectl = "latest"
-helm = "latest"
-k9s = "latest"
-kubecolor = "latest"
-kubectx = "latest"
-kubens = "latest"
-"github:cloudnative-pg/cloudnative-pg" = { version = "latest", exe = "kubectl-cnpg" }
-kubelogin = "latest"
+kubectl = { version = "latest", lazy = true }
+helm = { version = "latest", lazy = true }
+k9s = { version = "latest", lazy = true }
+kubecolor = { version = "latest", lazy = true }
+kubectx = { version = "latest", lazy = true }
+kubens = { version = "latest", lazy = true }
+"github:cloudnative-pg/cloudnative-pg" = { version = "latest", exe = "kubectl-cnpg", lazy = true }
+kubelogin = { version = "latest", lazy = true }
 claude-code = "latest"
-opencode = "latest"
+opencode = { version = "latest", lazy = true }
 pi = "latest"
 gh = "latest"
 node = "latest"
@@ -36,10 +33,10 @@ jq = { version = "latest", os = ["windows"] }
 ripgrep = { version = "latest", os = ["windows"] }
 sd = { version = "latest", os = ["windows"] }
 zoxide = { version = "latest", os = ["windows"] }
-codex = "latest"
-gcloud = "latest"
-1password-cli = "latest"
-agy = "latest"
+codex = { version = "latest", lazy = true }
+gcloud = { version = "latest", lazy = true }
+1password-cli = { version = "latest", lazy = true }
+agy = { version = "latest", lazy = true }
 
 # zsh plugins for this repo's .zshrc; home-manager's .zshrc brings its own
 [tools."http:zsh-plugin-pure"]
