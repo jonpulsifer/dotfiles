@@ -73,7 +73,7 @@ Work repos get the work git identity on every machine, whatever the profile.
 | 🌿 **git** | SSH commit signing through 1Password, and a separate identity in work repos. |
 | 🖥️ **terminal** | tmux and Ghostty. |
 | 🔐 **ssh · gpg** | Client config, plus the lab hosts on `lab` machines. |
-| 🤖 **agents** | One `AGENTS.md` for Claude Code, Codex, Gemini, pi and opencode, shared skills, a Claude status line and the `mate` pi package. |
+| 🤖 **agents** | One `AGENTS.md` for Claude Code, Codex, Gemini and pi, shared skills, a Claude status line and the `mate` pi package. |
 | 🛠️ **tools** | mise for runtimes, Kubernetes and agent CLIs. Homebrew on macOS, home-manager on NixOS, WinGet on Windows. |
 
 ## 🔁 How it works

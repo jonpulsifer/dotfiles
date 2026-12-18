@@ -25,7 +25,6 @@
 "~/.codex/AGENTS.md" = { source = ".agents/AGENTS.md" }
 "~/.pi/agent/AGENTS.md" = { source = ".agents/AGENTS.md" }
 "~/.gemini/GEMINI.md" = { source = ".agents/AGENTS.md" }
-"~/.config/opencode/agents/global.md" = { source = ".agents/AGENTS.md" }
 
 "~/.agents/skills" = { mode = "symlink-each", source = "skills", exclude = ["README.md"] }
 "~/.claude/skills" = { mode = "symlink-each", source = "skills", exclude = ["README.md"] }
@@ -187,6 +186,7 @@ check() {
     *,lab,*) [ -L "$HOME/.ssh/config.lab" ] || { echo "dotfiles:check: the lab profile did not link ~/.ssh/config.lab" >&2; exit 1; } ;;
     *) [ ! -e "$HOME/.ssh/config.lab" ] || { echo "dotfiles:check: ~/.ssh/config.lab is linked outside the lab profile" >&2; exit 1; } ;;
   esac
+  ssh -G -F "$HOME/.ssh/config" example.com >/dev/null || { echo "dotfiles:check: ~/.ssh/config does not parse" >&2; exit 1; }
 }
 for profile in "" lab work; do
   for wsl in "" NixOS; do
