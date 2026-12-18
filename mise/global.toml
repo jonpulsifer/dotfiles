@@ -14,7 +14,7 @@ k9s = { version = "latest", lazy = true }
 kubecolor = { version = "latest", lazy = true }
 kubectx = { version = "latest", lazy = true }
 kubens = { version = "latest", lazy = true }
-"github:cloudnative-pg/cloudnative-pg" = { version = "latest", exe = "kubectl-cnpg", lazy = true }
+"github:cloudnative-pg/cloudnative-pg" = { version = "latest", exe = "kubectl-cnpg", lazy = true, lazy_bins = ["kubectl-cnpg"] }
 kubelogin = { version = "latest", lazy = true }
 claude-code = "latest"
 pi = "latest"
