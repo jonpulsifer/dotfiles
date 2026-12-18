@@ -1,6 +1,6 @@
 [settings]
 experimental = true
-minimum_release_age_excludes = ["claude-code", "codex", "pi", "opencode"]
+minimum_release_age_excludes = ["claude-code", "codex", "pi"]
 
 [env]
 _.file = { path = '~/.config/mise/secrets.env', redact = true }
@@ -17,7 +17,6 @@ kubens = { version = "latest", lazy = true }
 "github:cloudnative-pg/cloudnative-pg" = { version = "latest", exe = "kubectl-cnpg", lazy = true }
 kubelogin = { version = "latest", lazy = true }
 claude-code = "latest"
-opencode = { version = "latest", lazy = true }
 pi = "latest"
 gh = "latest"
 node = "latest"
