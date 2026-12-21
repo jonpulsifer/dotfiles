@@ -105,7 +105,7 @@ flowchart LR
 ├── Brewfile                macOS packages
 ├── .zshenv, .config/zsh/   zsh
 ├── .vimrc, .tmux.conf
-├── .config/git/            git config, the work overlay, the WSL signing template
+├── .config/git/            git config, the work overlay, the signing template
 ├── .config/ghostty/
 ├── .ssh/, .gnupg/
 ├── .local/bin/             scripts
