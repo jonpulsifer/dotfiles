@@ -59,7 +59,7 @@ Set `MISE_ENV` before `bootstrap` to pick what a machine gets. Combine them with
 | --- | --- | --- | --- |
 | *(unset)* | personal | the base set | |
 | `lab` | operates the homelab | `~/.ssh/config.lab`, `~/.agents/AGENTS.lab.md` | |
-| `work` | the work laptop | | homelab tools, personal Brewfile entries, the WSL signing key |
+| `work` | the work laptop | | homelab tools, personal Brewfile entries |
 
 Work repos get the work git identity on every machine, whatever the profile.
 
