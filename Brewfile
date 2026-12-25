@@ -22,10 +22,5 @@ brew "uv"
 # containers
 brew "colima"
 
-unless work
-  tap "peonping/tap"
-  brew "peonping/tap/peon-ping"
-end
-
 # apps and fonts
 cask "font-caskaydia-cove-nerd-font"
