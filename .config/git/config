@@ -1,7 +1,6 @@
 [user]
 	name = Jonathan Pulsifer
 	email = jonathan@pulsifer.ca
-	signingkey = ~/.ssh/id_ed25519
 
 [include]
 	path = config.local
