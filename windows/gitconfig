@@ -27,4 +27,4 @@
 	# op-ssh-sign-wsl.exe sibling instead; see
 	# dotfiles/.config/git/config.local.tera.
 	program = op-ssh-sign.exe
-	defaultKeyCommand = "sh -c 'C:/Windows/System32/OpenSSH/ssh-add.exe -L | sed -n \"/^ssh-rsa /{s/^/key::/;p;q;}\"'"
+	defaultKeyCommand = C:/Windows/System32/OpenSSH/ssh-add.exe -L

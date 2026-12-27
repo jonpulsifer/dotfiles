@@ -1,11 +1,10 @@
 [gpg "ssh"]
 {% if get_env(name="WSL_DISTRO_NAME", default="") != "" -%}
 program = /mnt/c/Users/jonat/AppData/Local/Microsoft/WindowsApps/op-ssh-sign-wsl.exe
-{% set agent = "/mnt/c/Windows/System32/OpenSSH/ssh-add.exe" -%}
+defaultKeyCommand = /mnt/c/Windows/System32/OpenSSH/ssh-add.exe -L
 {% elif os() == "macos" -%}
 program = /Applications/1Password.app/Contents/MacOS/op-ssh-sign
-{% set agent = 'SSH_AUTH_SOCK=\\"$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock\\" ssh-add' -%}
+defaultKeyCommand = "sh -c 'SSH_AUTH_SOCK=\"$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock\" ssh-add -L'"
 {% else -%}
-{% set agent = "ssh-add" -%}
+defaultKeyCommand = ssh-add -L
 {% endif -%}
-defaultKeyCommand = "sh -c '{{ agent }} -L | sed -n \"/^ssh-rsa /{s/^/key::/;p;q;}\"'"
