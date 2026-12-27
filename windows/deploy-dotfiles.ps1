@@ -15,12 +15,16 @@
 
 .PARAMETER DryRun
     Resolve and report every link without touching the filesystem. Exits
-    non-zero if any source is missing, which is what CI checks.
+    non-zero if any source is missing.
+
+.PARAMETER ScratchHome
+    Redirect all destinations to a scratch home for deployment tests.
 
 #>
 [CmdletBinding()]
 param(
-    [switch] $DryRun
+    [switch] $DryRun,
+    [string] $ScratchHome
 )
 
 Set-StrictMode -Version Latest
@@ -29,6 +33,17 @@ $ErrorActionPreference = 'Stop'
 $DotfilesDir = Split-Path -Parent $PSScriptRoot
 $WindowsDir = $PSScriptRoot
 $script:Problems = 0
+
+if ($ScratchHome) {
+    $homeDir = $ScratchHome
+    $profilePath = Join-Path $homeDir 'Documents\PowerShell\profile.ps1'
+    $localAppData = Join-Path $homeDir 'AppData\Local'
+}
+else {
+    $homeDir = $HOME
+    $profilePath = $PROFILE.CurrentUserAllHosts
+    $localAppData = $env:LOCALAPPDATA
+}
 
 function Write-Step { param([string] $Message) Write-Host "  $Message" }
 function Write-Problem {
@@ -99,9 +114,36 @@ function New-Link {
     Write-Step "linked   $Target -> $Source"
 }
 
+function Initialize-ClaudeSettings {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
+    param()
+
+    $source = Join-Path $DotfilesDir '.claude\settings.json'
+    $target = Join-Path $homeDir '.claude\settings.json'
+    if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {
+        Write-Problem "seed missing: $source"
+        return
+    }
+
+    # Detach only the link created by older deploys. Preserve user files and unrelated links.
+    $existing = Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue
+    if ($existing -and ($existing.LinkType -ne 'SymbolicLink' -or
+            $existing.ResolveLinkTarget($false).FullName -ne $source)) {
+        Write-Step "keeping  $target"
+        return
+    }
+    if ($DryRun) {
+        Write-Step "would seed $target"
+        return
+    }
+    if ($existing) { $existing.Delete() }
+    [IO.File]::Copy($source, $target)
+    Write-Step "seeded   $target"
+}
+
 function Get-WindowsTerminalSettingsPath {
     # The package name ends in a publisher hash. The pattern skips WindowsTerminalPreview.
-    $packages = Get-ChildItem -Path "$env:LOCALAPPDATA\Packages" -Directory -ErrorAction SilentlyContinue |
+    $packages = Get-ChildItem -Path "$localAppData\Packages" -Directory -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -like 'Microsoft.WindowsTerminal_*' } |
         Sort-Object Name
     if (-not $packages) { return $null }
@@ -110,7 +152,7 @@ function Get-WindowsTerminalSettingsPath {
 
 Write-Host "Deploying Windows dotfiles from $DotfilesDir..."
 
-if (-not $DryRun) {
+if (-not $DryRun -and ($IsWindows -or -not $ScratchHome)) {
     if (-not (Test-DeveloperMode) -and -not (Test-Elevated)) {
         throw @'
 Developer Mode is off and this shell is not elevated, so creating symlinks will
@@ -120,15 +162,16 @@ DeveloperMode resource is there precisely so this deploy does not need admin.
     }
 }
 
-New-Link -Source (Join-Path $WindowsDir 'profile.ps1') -Target $PROFILE.CurrentUserAllHosts
-New-Link -Source (Join-Path $WindowsDir 'profile.d') -Target "$HOME\.config\powershell\profile.d"
+New-Link -Source (Join-Path $WindowsDir 'profile.ps1') -Target $profilePath
+New-Link -Source (Join-Path $WindowsDir 'profile.d') -Target "$homeDir\.config\powershell\profile.d"
 
 # windows/gitconfig includes the shared ~/.config/git/config and overrides the
 # Windows differences.
-New-Link -Source (Join-Path $DotfilesDir '.config\git') -Target "$HOME\.config\git"
-New-Link -Source (Join-Path $WindowsDir 'gitconfig') -Target "$HOME\.gitconfig"
+New-Link -Source (Join-Path $DotfilesDir '.config\git') -Target "$homeDir\.config\git"
+New-Link -Source (Join-Path $WindowsDir 'gitconfig') -Target "$homeDir\.gitconfig"
 
-New-Link -Source (Join-Path $DotfilesDir 'mise\global.toml') -Target "$HOME\.config\mise\config.toml"
+New-Link -Source (Join-Path $DotfilesDir 'mise\global.toml') -Target "$homeDir\.config\mise\config.toml"
+New-Link -Source (Join-Path $DotfilesDir 'mise\global.work.toml') -Target "$homeDir\.config\mise\config.work.toml"
 
 # .ssh/config is not linked: Win32-OpenSSH does not understand its ControlMaster
 # and Match exec settings.
@@ -143,20 +186,20 @@ else {
 
 $agentInstructions = Join-Path $DotfilesDir '.agents\AGENTS.md'
 foreach ($target in @(
-        "$HOME\.agents\AGENTS.md"
-        "$HOME\.claude\CLAUDE.md"
-        "$HOME\.codex\AGENTS.md"
-        "$HOME\.gemini\GEMINI.md"
+        "$homeDir\.agents\AGENTS.md"
+        "$homeDir\.claude\CLAUDE.md"
+        "$homeDir\.codex\AGENTS.md"
+        "$homeDir\.gemini\GEMINI.md"
     )) {
     New-Link -Source $agentInstructions -Target $target
 }
 
 $skills = Join-Path $DotfilesDir 'skills'
-foreach ($target in @("$HOME\.agents\skills", "$HOME\.claude\skills")) {
+foreach ($target in @("$homeDir\.agents\skills", "$homeDir\.claude\skills")) {
     New-Link -Source $skills -Target $target
 }
 
-New-Link -Source (Join-Path $DotfilesDir '.claude\settings.json') -Target "$HOME\.claude\settings.json"
+Initialize-ClaudeSettings
 
 if ($script:Problems -gt 0) {
     Write-Error "$script:Problems problem(s) -- see warnings above."

@@ -1,0 +1,16 @@
+name: Windows dotfiles
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Check Windows deployment and reruns in a scratch home
+        shell: pwsh
+        run: ./windows/Test-Deployment.ps1
