@@ -4,47 +4,89 @@ $ErrorActionPreference = 'Stop'
 
 $deploy = Join-Path $PSScriptRoot 'deploy-dotfiles.ps1'
 $repo = Split-Path -Parent $PSScriptRoot
-$seed = Join-Path $repo '.claude\settings.json'
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName())
 $settings = Join-Path $scratch '.claude\settings.json'
 
-function Test-SeedCopy {
-    $file = Get-Item -LiteralPath $settings -Force
-    if ($file.LinkType -or (Get-FileHash -LiteralPath $settings).Hash -ne (Get-FileHash -LiteralPath $seed).Hash) {
-        throw 'Expected an independent copy of the Claude settings seed'
+function Invoke-MiseDotfiles {
+    param([string[]] $Arguments)
+    $overrides = @{
+        HOME                      = $scratch
+        USERPROFILE               = $scratch
+        XDG_CONFIG_HOME           = Join-Path $scratch '.config'
+        XDG_STATE_HOME            = Join-Path $scratch '.local\state'
+        XDG_DATA_HOME             = Join-Path $scratch '.local\share'
+        XDG_CACHE_HOME            = Join-Path $scratch '.cache'
+        MISE_TRUSTED_CONFIG_PATHS = $repo
+        MISE_CEILING_PATHS        = Split-Path -Parent $repo
+        MISE_OFFLINE              = '1'
+        MISE_ENV                  = ''
+        MISE_CONFIG_DIR           = $null
+        MISE_DATA_DIR             = $null
+        MISE_STATE_DIR            = $null
+        MISE_CACHE_DIR            = $null
+        MISE_GLOBAL_CONFIG_FILE   = $null
+    }
+    $prev = @{}
+    try {
+        foreach ($entry in $overrides.GetEnumerator()) {
+            $prev[$entry.Key] = [Environment]::GetEnvironmentVariable($entry.Key, 'Process')
+            [Environment]::SetEnvironmentVariable($entry.Key, $entry.Value, 'Process')
+        }
+        & mise -C $repo dotfiles @Arguments
+        if ($LASTEXITCODE -ne 0) {
+            throw "mise dotfiles $($Arguments -join ' ') failed with exit $LASTEXITCODE"
+        }
+    }
+    finally {
+        foreach ($entry in $prev.GetEnumerator()) {
+            [Environment]::SetEnvironmentVariable($entry.Key, $entry.Value, 'Process')
+        }
     }
 }
 
 try {
     & $deploy -ScratchHome $scratch -DryRun
-    if (Test-Path -LiteralPath $scratch) { throw 'Dry run wrote to the scratch home' }
-
-    & $deploy -ScratchHome $scratch
-    Test-SeedCopy
-    $overlay = Get-Item -LiteralPath (Join-Path $scratch '.config\mise\config.work.toml') -Force
-    if ($overlay.ResolveLinkTarget($true).FullName -ne (Join-Path $repo 'mise\global.work.toml')) {
-        throw 'Missing work overlay'
+    Invoke-MiseDotfiles @('apply', '--dry-run', '--prune')
+    if (Test-Path -LiteralPath (Join-Path $scratch '.gitconfig')) {
+        throw 'Dry run wrote ~/.gitconfig to the scratch home'
     }
 
-    Set-Content -LiteralPath $settings -Value '{"local":true}' -NoNewline
     & $deploy -ScratchHome $scratch
-    if ((Get-Content -LiteralPath $settings -Raw) -ne '{"local":true}') {
-        throw 'Rerun overwrote local settings'
+    Invoke-MiseDotfiles @('apply', '--yes', '--prune')
+    Invoke-MiseDotfiles @('status', '--missing')
+
+    foreach ($check in @(
+            @{ Target = 'Documents\PowerShell\profile.ps1'; Source = 'windows\profile.ps1' }
+            @{ Target = '.gitconfig'; Source = 'windows\gitconfig' }
+            @{ Target = '.config\powershell\profile.d\00-mise.ps1'; Source = 'windows\profile.d\00-mise.ps1' }
+            @{ Target = '.config\mise\config.work.toml'; Source = 'mise\global.work.toml' }
+            @{ Target = '.config\mise\config.nixos.toml'; Source = 'mise\global.nixos.toml' }
+            @{ Target = '.agents\AGENTS.md'; Source = '.agents\AGENTS.md' }
+            @{ Target = '.gemini\config\skills\planner\SKILL.md'; Source = 'skills\planner\SKILL.md' }
+        )) {
+        $item = Get-Item -LiteralPath (Join-Path $scratch $check.Target) -Force
+        $expected = (Resolve-Path -LiteralPath (Join-Path $repo $check.Source)).Path
+        if ($item.LinkType -ne 'SymbolicLink' -or $item.ResolveLinkTarget($true).FullName -ne $expected) {
+            throw "Expected symlink $($check.Target) -> $expected"
+        }
     }
 
-    Remove-Item -LiteralPath $settings
-    New-Item -ItemType SymbolicLink -Path $settings -Target $seed | Out-Null
-    & $deploy -ScratchHome $scratch
-    Test-SeedCopy
+    foreach ($unixOnly in @('.zshenv', '.vimrc', '.ssh\config')) {
+        if (Test-Path -LiteralPath (Join-Path $scratch $unixOnly)) {
+            throw "Unix-only file $unixOnly was deployed on Windows"
+        }
+    }
 
-    Remove-Item -LiteralPath $settings
-    $userLink = Join-Path $scratch 'user-settings.json'
-    New-Item -ItemType SymbolicLink -Path $userLink -Target $seed | Out-Null
-    New-Item -ItemType SymbolicLink -Path $settings -Target $userLink | Out-Null
-    & $deploy -ScratchHome $scratch
-    $file = Get-Item -LiteralPath $settings -Force
-    if ($file.LinkType -ne 'SymbolicLink' -or $file.ResolveLinkTarget($false).FullName -ne $userLink) {
-        throw 'Rerun replaced an indirect user link to the seed'
+    $seeded = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
+    if ($seeded.theme -ne 'dark') {
+        throw 'Expected Claude settings seed to merge missing keys'
+    }
+
+    Set-Content -LiteralPath $settings -Value '{"localOnly":true,"theme":"light"}' -NoNewline
+    Invoke-MiseDotfiles @('apply', '--yes', '--prune')
+    $preserved = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
+    if (-not $preserved.localOnly -or $preserved.theme -ne 'light') {
+        throw 'Rerun overwrote local Claude settings'
     }
 }
 finally {

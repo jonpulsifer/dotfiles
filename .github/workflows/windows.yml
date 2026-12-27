@@ -11,6 +11,14 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install mise
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'mise'
+          New-Item -ItemType Directory -Path $dir -Force | Out-Null
+          Invoke-WebRequest -Uri 'https://github.com/jdx/mise/releases/download/v2026.12.16/mise-v2026.12.16-windows-x64.exe' `
+            -OutFile (Join-Path $dir 'mise.exe')
+          Add-Content -Path $env:GITHUB_PATH -Value $dir
       - name: Check Windows deployment and reruns in a scratch home
         shell: pwsh
         run: ./windows/Test-Deployment.ps1

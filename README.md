@@ -4,7 +4,7 @@
 
 # dotfiles
 
-**One zsh, one git, one agent brain, on every machine I touch.**
+**One zsh, one git, one toolset, one agent brain — on every machine I touch.**
 
 [![dotfiles](https://github.com/jonpulsifer/dotfiles/actions/workflows/dotfiles.yml/badge.svg)](https://github.com/jonpulsifer/dotfiles/actions/workflows/dotfiles.yml)
 ![macOS](https://img.shields.io/badge/macOS-000000?logo=apple&logoColor=white)
@@ -28,7 +28,7 @@ curl https://mise.run | sh
 git clone https://github.com/jonpulsifer/dotfiles \
   ~/src/github.com/jonpulsifer/dotfiles
 cd ~/src/github.com/jonpulsifer/dotfiles
-mise trust -y mise.toml
+mise trust -y .
 mise run bootstrap
 ```
 
@@ -48,39 +48,36 @@ With WSL and a NixOS distro:
 </table>
 
 > [!TIP]
-> On macOS, install [Homebrew](https://brew.sh/) first and `bootstrap` installs the `Brewfile` too.
-> NixOS hosts need nothing: every activation applies these dotfiles on its own.
+> On macOS, install [Homebrew](https://brew.sh/) first so `bootstrap` installs the small macOS-only `Brewfile` (`git`, `btop`, `colima`, Nerd Font). All portable CLI tools come from `mise`.
+> NixOS hosts apply these dotfiles automatically on activation.
 
 ## 🎭 Profiles
 
-Set `MISE_ENV` before `bootstrap` to pick what a machine gets. Combine them with commas.
+Set `MISE_ENV` before `bootstrap` or `dotfiles:deploy` to pick what a machine gets. Combine them with commas (e.g. `MISE_ENV=nixos,lab`).
 
 | `MISE_ENV` | Machine | Adds | Leaves out |
 | --- | --- | --- | --- |
-| *(unset)* | personal | the base set | |
-| `lab` | operates the homelab | `~/.ssh/config.lab`, `~/.agents/AGENTS.lab.md` | |
-| `work` | the work laptop | | homelab tools, personal Brewfile entries |
+| *(unset)* | personal (macOS / Linux / Windows) | the base set + full mise CLI toolset | |
+| `lab` | operates the homelab | `~/.ssh/config.lab`, `~/.agents/AGENTS.lab.md`, Claude `autoMode` | |
+| `work` | the work laptop | | homelab tools (`pi`, `codex`, `kubectl-cnpg`) |
+| `nixos` | NixOS with `jawn.nix` | | tools & zsh plugins already provided by home-manager |
 
-Work repos get the work git identity on every machine, whatever the profile.
+Work repos get the work git identity on every machine via `[includeIf]`, whatever the profile.
 
-From the main checkout on macOS or Linux, run `mise run --skip-tools doctor` with the machine's
-`MISE_ENV` to check deployed links, shell tools, zsh plugins, Git signing settings,
-and SSH agent availability. Missing optional helpers produce warnings. Required
-checks return a nonzero exit code on failure. The task does not sign anything or
-display keys.
+From the main checkout on macOS or Linux, run `mise run --skip-tools doctor` to check deployed links, shell tools, SSH config parsing, zsh plugins, Git signing settings, and SSH agent availability.
 
 ## 🧰 What you get
 
 | | |
 | --- | --- |
-| 🐚 **zsh** | [pure](https://github.com/sindresorhus/pure), autosuggestions, syntax highlighting, fzf-tab and kube-ps1. One `.zshrc` everywhere: mise installs the plugins, and home-manager does on NixOS. |
-| **PowerShell** | The default prompt, bundled PSReadLine history prediction and completion, aliases and WSL helpers. Mise shims select tools without startup hooks; use `mise run` or `mise exec` for project environment variables. No extra Gallery modules. |
-| ✏️ **vim** | A plugin-free `.vimrc` with syntax highlighting and a built-in colorscheme, for a quick edit over SSH. |
-| 🌿 **git** | SSH commit signing through 1Password, and a separate identity in work repos. |
+| 🐚 **zsh** | [pure](https://github.com/sindresorhus/pure), autosuggestions, syntax highlighting, fzf-tab, and kube-ps1. Zero-fork plugin resolution (home-manager on NixOS, mise `http:` symlinks elsewhere), cached `fzf --zsh`, daily `compinit` refresh, and `hook_env.chpwd_only = true`. Machine-local overrides live in `~/.zshrc.local`. |
+| **PowerShell** | Default prompt, bundled PSReadLine history prediction and completion, aliases, and WSL helpers. Mise shims select tools without startup hooks. |
+| ✏️ **vim** | Plugin-free `.vimrc` with syntax highlighting, persistent undo, and cached git statusline, for quick edits over SSH. |
+| 🌿 **git** | `delta` pager, SSH commit signing through 1Password (or active SSH agent on Linux), and a separate identity in work repos. |
 | 🖥️ **terminal** | tmux and Ghostty. |
-| 🔐 **ssh · gpg** | Client config, plus the lab hosts on `lab` machines. |
-| 🤖 **agents** | One `AGENTS.md` for Claude Code, Codex, Gemini and pi, shared skills, a Claude status line and the `mate` pi package. |
-| 🛠️ **tools** | mise for runtimes, Kubernetes and agent CLIs. Homebrew on macOS, home-manager on NixOS, WinGet on Windows. |
+| 🔐 **ssh · gpg** | Rendered per-OS `~/.ssh/config` (`0600`) with `ControlMaster`/`ControlPath`, WSL-gated LAN overrides, and lab hosts under `MISE_ENV=lab`. |
+| 🤖 **agents** | One `AGENTS.md` for Claude Code, Codex, Gemini, and pi; shared skills; declarative JSON seeding for Claude Code & pi (`mate` package); Claude status line. |
+| 🛠️ **tools** | **mise** owns all portable CLIs, runtimes, Kubernetes, and agent CLIs across macOS, Linux, and Windows (`minimum_release_age = "3d"`). Homebrew handles only macOS-native packages; NixOS keeps `jawn.nix`; WinGet handles Windows OS settings & GUI apps. |
 
 ## 🔁 How it works
 
@@ -89,54 +86,51 @@ flowchart LR
   boot["mise run bootstrap"] --> os{OS}
   os -- macOS --> brew["brew bundle"] --> deploy
   os -- Linux --> deploy["dotfiles:deploy"]
-  os -- Windows --> win["windows/deploy-dotfiles.ps1"]
+  os -- Windows --> win["deploy-dotfiles.ps1 + mise dotfiles"]
   nixos["NixOS activation"] --> deploy
-  deploy --> apply["mise dotfiles apply"] --> home[("$HOME")]
+  deploy --> apply["mise dotfiles apply --yes --prune"] --> home[("$HOME")]
   win --> home
+  home --> tools["mise install"]
 ```
 
-- The `[dotfiles]` table in `mise.toml` links every file into `$HOME`. Links point into the checkout you run from, so run from the main checkout, never a worktree.
-- Preview changes from the main checkout with `mise run --skip-tools dotfiles:plan`. A legacy conflict can limit the preview to the backups needed before mise can plan the remaining changes.
-- To switch profiles, set `MISE_ENV` and rerun `mise run dotfiles:deploy`. Leaving `lab` backs up the two lab links when they point into this checkout or the one linked at `~/.dotfiles`. Local files and unrelated links stay in place.
-- If apply fails, the deploy restores the paths it moved aside. Replacements at those paths go under `partial/` in the reported backup directory. Other files already written by mise may remain.
-- `mise dotfiles apply` never replaces a real file. Read-only copies and directory links from older deploys move to `~/.dotfiles-backup/`. Anything else in the way stops the deploy and is named: move it aside and run again. Never pass `--force`.
-- NixOS activation runs `dotfiles:deploy` from a store copy of this repo, which the infra repo takes as a flake input.
-- Windows keeps its own clone, and no link crosses into WSL. See [Install a Windows desktop](https://wiki.lolwtf.ca/runbooks/install-a-windows-desktop/).
+- `mise.toml` (and `mise.lab.toml` under `MISE_ENV=lab`) is the single source of truth for macOS, Linux, and Windows (`dotfiles.windows_symlinks = true`). Links point into the checkout you run from, so apply from the main checkout, never a worktree.
+- Preview changes with `mise run --skip-tools dotfiles:plan`.
+- To switch profiles, update `MISE_ENV` and rerun `mise run dotfiles:deploy`. Leaving `lab` automatically prunes `~/.ssh/config.lab` and `~/.agents/AGENTS.lab.md` via `--prune` while preserving local files and unrelated links.
+- `~/.claude/settings.json` and `~/.pi/agent/settings.json` are managed with `merge = "missing"` (and `merge = true` for `lab`'s `autoMode`), preserving runtime edits from Claude Code and pi.
+- `dotfiles:deploy` never overwrites an unexpected real file (it stops safely). If you intentionally want mise to back up conflicts into `~/.local/state/mise/dotfiles-backups/` and replace them, run `mise dotfiles apply --force --yes --prune`.
+- Windows keeps its own clone, and no link crosses into WSL. `windows/deploy-dotfiles.ps1` handles only the two dynamically resolved Windows paths (`$PROFILE.CurrentUserAllHosts` and Windows Terminal's Store package path). See [Install a Windows desktop](https://wiki.lolwtf.ca/runbooks/install-a-windows-desktop/).
 
 ## 🗂️ Layout
 
 ```text
 .
-├── mise.toml               the [dotfiles] table and the tasks
+├── mise.toml               [dotfiles] table (macOS, Linux, Windows) and tasks
+├── mise.lab.toml           lab profile group + Claude autoMode merge
 ├── mise/
 │   ├── global.toml         → ~/.config/mise/config.toml
-│   └── global.work.toml    → ~/.config/mise/config.work.toml, read only under MISE_ENV=work
-├── Brewfile                macOS packages
+│   ├── global.work.toml    → ~/.config/mise/config.work.toml (MISE_ENV=work)
+│   └── global.nixos.toml   → ~/.config/mise/config.nixos.toml (MISE_ENV=nixos)
+├── lab/                    [dotfile_groups.lab] tree (.ssh/config.lab, .agents/AGENTS.lab.md)
+├── Brewfile                macOS-only packages (git, btop, colima, Nerd Font)
 ├── .zshenv, .config/zsh/   zsh
 ├── .vimrc, .tmux.conf
-├── .config/git/            git config, the work overlay, the signing template
+├── .config/git/            git config, work overlay, signing template
 ├── .config/ghostty/
-├── .ssh/, .gnupg/
+├── .ssh/config.tera        per-OS / WSL SSH template
+├── .gnupg/
 ├── .local/bin/             scripts
 ├── .agents/                AGENTS.md for every agent CLI
-├── .claude/                status line and settings seed
-├── skills/                 → ~/.agents, ~/.claude and ~/.gemini skills
-├── pi/                     the mate pi package
+├── .claude/                status line and settings seeds (base + lab)
+├── skills/                 → ~/.agents, ~/.claude, and ~/.gemini skills
+├── pi/                     the mate pi package + settings seed
 └── windows/                installer, winget configuration, PowerShell profile
 ```
-
-## 🧩 By hand
-
-- **Claude Code** writes to `~/.claude/settings.json`, so `.claude/settings.json` is only a seed: copy it there once. On `lab` machines, merge in the lab's `autoMode`:
-  ```bash
-  jq --slurpfile lab .claude/settings.lab.json '.autoMode = $lab[0].autoMode' ~/.claude/settings.json
-  ```
-- **pi**: `mise run pi:setup` loads the `mate` package from `~/.dotfiles/pi/mate` and seeds pi's settings. Linux and macOS only.
 
 ## ✅ Test
 
 ```bash
-mise run dotfiles:check   # deploys into scratch homes under every profile; touches nothing in $HOME
+mise run --skip-tools dotfiles:check   # deploys into scratch homes under every profile; touches nothing in $HOME
+mise run --skip-tools shell:bench      # times warm interactive zsh startups and prints zprof
 ```
 
-CI runs the same check, plus shellcheck on `.local/bin` and PSScriptAnalyzer on `windows/`, with mise 2026.10.0, the release the NixOS hosts pin.
+CI runs `dotfiles:check` on Linux, macOS, and Windows, plus ShellCheck and PSScriptAnalyzer.

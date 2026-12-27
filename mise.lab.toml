@@ -1,0 +1,7 @@
+# Loaded automatically when MISE_ENV includes `lab`.
+[dotfiles]
+"~/.claude/settings.json/lab" = { source = ".claude/settings.lab.json", merge = true }
+
+[dotfile_groups.lab]
+root = "lab"
+target = "~"

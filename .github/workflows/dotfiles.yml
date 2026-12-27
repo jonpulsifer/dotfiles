@@ -13,30 +13,28 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            mise: v2026.10.0
+            mise: v2026.12.16
           - os: macos-latest
             mise: v2026.12.16
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      # The release nix/lib/mise.nix in the infra repo pins for the NixOS hosts. `mise dotfiles` is new, and a
-      # newer mise can change what the [dotfiles] table does.
       - name: Install mise
         run: curl -fsSL https://mise.run | MISE_VERSION=${{ matrix.mise }} sh
-      # Applies the [dotfiles] table into scratch homes, empty and as older deploys leave them,
-      # under each profile, with WSL on and off. Fails on a missing source, a template that does
-      # not render, an entry mise warns about, or a deploy that does not converge.
+      # Applies [dotfiles] and [dotfile_groups] into scratch homes across every profile
+      # with WSL on and off. Fails on missing sources, template errors, mise warnings,
+      # broken SSH configs, or non-converging deploys.
       - name: Dotfiles check
         run: |
           export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
           mise trust -y .
-          mise run dotfiles:check
+          mise run --skip-tools dotfiles:check
       - name: Shellcheck
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
           grep -rl '^#!/usr/bin/env bash' .local/bin/* | xargs shellcheck
-          shellcheck scripts/*.sh
+          shellcheck scripts/*.sh .mise/tasks/doctor .claude/statusline.sh
       # mise's pwsh build wants libicu unless globalization is invariant.
       - name: PSScriptAnalyzer
         if: runner.os == 'Linux'

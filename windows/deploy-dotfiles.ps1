@@ -1,14 +1,15 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-    Symlinks the Windows dotfiles into place. The Windows half of the
-    [dotfiles] table in mise.toml, which `mise dotfiles apply` deploys elsewhere.
+    Links Windows-only dynamic paths that `mise dotfiles apply` cannot express
+    statically: $PROFILE.CurrentUserAllHosts and Windows Terminal's Store
+    package settings.json. Everything else is deployed by `[dotfiles]` in
+    mise.toml (with `dotfiles.windows_symlinks = true`).
 
 .DESCRIPTION
     Every link created here stays on the Windows side of the WSL boundary. The
-    distro keeps its own clone and applies the [dotfiles] table; git is what
-    keeps the two in sync. Symlinking across \\wsl.localhost would mean the
-    profile could not load until the VM woke up, so we do not do it.
+    distro keeps its own clone and applies the `[dotfiles]` table; git is what
+    keeps the two in sync.
 
     Safe to run repeatedly: an existing link pointing at the right place is left
     alone, and a real file in the way is moved aside before it is replaced.
@@ -19,7 +20,6 @@
 
 .PARAMETER ScratchHome
     Redirect all destinations to a scratch home for deployment tests.
-
 #>
 [CmdletBinding()]
 param(
@@ -30,7 +30,6 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$DotfilesDir = Split-Path -Parent $PSScriptRoot
 $WindowsDir = $PSScriptRoot
 $script:Problems = 0
 
@@ -40,7 +39,6 @@ if ($ScratchHome) {
     $localAppData = Join-Path $homeDir 'AppData\Local'
 }
 else {
-    $homeDir = $HOME
     $profilePath = $PROFILE.CurrentUserAllHosts
     $localAppData = $env:LOCALAPPDATA
 }
@@ -79,7 +77,6 @@ function New-Link {
 
     $existing = Get-Item -LiteralPath $Target -Force -ErrorAction SilentlyContinue
     if ($existing -and $existing.LinkType -eq 'SymbolicLink') {
-        # $true follows the link chain to its final target.
         $current = $existing.ResolveLinkTarget($true)
         if ($current -and $current.FullName -eq (Resolve-Path -LiteralPath $Source).Path) {
             Write-Step "ok       $Target"
@@ -114,33 +111,6 @@ function New-Link {
     Write-Step "linked   $Target -> $Source"
 }
 
-function Initialize-ClaudeSettings {
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
-    param()
-
-    $source = Join-Path $DotfilesDir '.claude\settings.json'
-    $target = Join-Path $homeDir '.claude\settings.json'
-    if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {
-        Write-Problem "seed missing: $source"
-        return
-    }
-
-    # Detach only the link created by older deploys. Preserve user files and unrelated links.
-    $existing = Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue
-    if ($existing -and ($existing.LinkType -ne 'SymbolicLink' -or
-            $existing.ResolveLinkTarget($false).FullName -ne $source)) {
-        Write-Step "keeping  $target"
-        return
-    }
-    if ($DryRun) {
-        Write-Step "would seed $target"
-        return
-    }
-    if ($existing) { $existing.Delete() }
-    [IO.File]::Copy($source, $target)
-    Write-Step "seeded   $target"
-}
-
 function Get-WindowsTerminalSettingsPath {
     # The package name ends in a publisher hash. The pattern skips WindowsTerminalPreview.
     $packages = Get-ChildItem -Path "$localAppData\Packages" -Directory -ErrorAction SilentlyContinue |
@@ -150,7 +120,7 @@ function Get-WindowsTerminalSettingsPath {
     return Join-Path $packages[0].FullName 'LocalState\settings.json'
 }
 
-Write-Host "Deploying Windows dotfiles from $DotfilesDir..."
+Write-Host "Deploying dynamic Windows dotfiles from $WindowsDir..."
 
 if (-not $DryRun -and ($IsWindows -or -not $ScratchHome)) {
     if (-not (Test-DeveloperMode) -and -not (Test-Elevated)) {
@@ -163,18 +133,6 @@ DeveloperMode resource is there precisely so this deploy does not need admin.
 }
 
 New-Link -Source (Join-Path $WindowsDir 'profile.ps1') -Target $profilePath
-New-Link -Source (Join-Path $WindowsDir 'profile.d') -Target "$homeDir\.config\powershell\profile.d"
-
-# windows/gitconfig includes the shared ~/.config/git/config and overrides the
-# Windows differences.
-New-Link -Source (Join-Path $DotfilesDir '.config\git') -Target "$homeDir\.config\git"
-New-Link -Source (Join-Path $WindowsDir 'gitconfig') -Target "$homeDir\.gitconfig"
-
-New-Link -Source (Join-Path $DotfilesDir 'mise\global.toml') -Target "$homeDir\.config\mise\config.toml"
-New-Link -Source (Join-Path $DotfilesDir 'mise\global.work.toml') -Target "$homeDir\.config\mise\config.work.toml"
-
-# .ssh/config is not linked: Win32-OpenSSH does not understand its ControlMaster
-# and Match exec settings.
 
 $terminalSettings = Get-WindowsTerminalSettingsPath
 if ($terminalSettings) {
@@ -184,26 +142,9 @@ else {
     Write-Step 'Windows Terminal not installed, skipping its settings'
 }
 
-$agentInstructions = Join-Path $DotfilesDir '.agents\AGENTS.md'
-foreach ($target in @(
-        "$homeDir\.agents\AGENTS.md"
-        "$homeDir\.claude\CLAUDE.md"
-        "$homeDir\.codex\AGENTS.md"
-        "$homeDir\.gemini\GEMINI.md"
-    )) {
-    New-Link -Source $agentInstructions -Target $target
-}
-
-$skills = Join-Path $DotfilesDir 'skills'
-foreach ($target in @("$homeDir\.agents\skills", "$homeDir\.claude\skills")) {
-    New-Link -Source $skills -Target $target
-}
-
-Initialize-ClaudeSettings
-
 if ($script:Problems -gt 0) {
     Write-Error "$script:Problems problem(s) -- see warnings above."
     exit 1
 }
 
-Write-Host 'Windows dotfiles deployed.'
+Write-Host 'Dynamic Windows dotfiles deployed.'

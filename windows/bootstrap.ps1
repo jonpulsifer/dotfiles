@@ -146,7 +146,7 @@ if (-not (Test-Command 'mise')) {
 }
 
 $dotfiles = $CheckoutPath
-mise trust --yes (Join-Path $dotfiles 'mise.toml')
+mise trust --yes $dotfiles
 mise run --cd $dotfiles bootstrap
 
 Write-Stage 'Installing the terminal font'
