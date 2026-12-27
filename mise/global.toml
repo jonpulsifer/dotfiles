@@ -13,11 +13,11 @@ _.file = { path = '~/.config/mise/secrets.env', redact = true }
 bun = "latest"
 node = "latest"
 claude-code = "latest"
-pi = "latest"
+pi = { version = "latest", lazy = true }
 codex = { version = "latest", lazy = true }
 agy = { version = "latest", lazy = true }
 
-# Core shell & developer CLI tools (cross-platform; NixOS disables duplicates via config.nixos.toml)
+# Core shell & developer CLI tools (cross-platform; NixOS can drop duplicates via ~/.config/mise/conf.d/)
 bat = "latest"
 # aqua:aristocratos/btop publishes Linux builds only; macOS gets btop from Brewfile.
 btop = { version = "latest", os = ["linux"] }

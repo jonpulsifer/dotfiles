@@ -3,6 +3,8 @@
 	email = jonathan@pulsifer.ca
 
 [include]
+	path = config.macos
+	path = config.linux
 	path = config.local
 
 [github]

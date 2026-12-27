@@ -9,7 +9,6 @@ fail() {
   failed=1
 }
 
-printf 'Profile: %s\n' "${MISE_ENV:-personal}"
 for tool in git zsh ssh ssh-add jq fd rg bat eza fzf delta; do
   command -v "$tool" >/dev/null || fail "Missing command: $tool"
 done
@@ -19,14 +18,6 @@ done
 
 mise dotfiles status --missing >/dev/null 2>&1 ||
   fail 'Check missing or changed links with mise dotfiles status'
-case ",${MISE_ENV:-}," in
-  *,lab,*) ;;
-  *)
-    for link in .ssh/config.lab .agents/AGENTS.lab.md; do
-      [[ ! -L "$HOME/$link" ]] || fail "$link is linked outside the lab profile"
-    done
-    ;;
-esac
 
 if [[ -r "$HOME/.ssh/config" ]]; then
   ssh -G -F "$HOME/.ssh/config" example.com >/dev/null 2>&1 ||
@@ -64,6 +55,7 @@ if command -v git >/dev/null; then
      -n $(git_setting gpg.ssh.defaultKeyCommand) ]] || fail 'Check global Git SSH signing settings'
 
   signer=$(git_setting gpg.ssh.program)
+  signer="${signer/#\~/$HOME}"
   agent=ssh-add
   if [[ -n "${WSL_DISTRO_NAME:-}" ]]; then
     agent=/mnt/c/Windows/System32/OpenSSH/ssh-add.exe

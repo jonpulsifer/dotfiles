@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ -n "${WSL_DISTRO_NAME:-}" ]]; then
+  exec op-ssh-sign-wsl.exe "$@"
+fi
+exec ssh-keygen "$@"

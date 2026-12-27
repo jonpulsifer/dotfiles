@@ -9,15 +9,13 @@ dotfiles.windows_symlinks = true
 # Cross-platform configs (macOS, Linux, Windows)
 "~/.config/.bunfig.toml" = { source = ".config/.bunfig.toml" }
 "~/.config/mise/config.toml" = { source = "mise/global.toml" }
-# mise reads config.<env>.toml only when MISE_ENV includes <env>.
-"~/.config/mise/config.work.toml" = { source = "mise/global.work.toml" }
-"~/.config/mise/config.nixos.toml" = { source = "mise/global.nixos.toml" }
 
 "~/.config/git/config" = { source = ".config/git/config" }
 "~/.config/git/config.work" = { source = ".config/git/config.work" }
 "~/.config/git/ignore" = { source = ".config/git/ignore" }
 
 "~/.agents/AGENTS.md" = { source = ".agents/AGENTS.md" }
+"~/.agents/AGENTS.lab.md" = { source = ".agents/AGENTS.lab.md" }
 "~/.claude/CLAUDE.md" = { source = ".agents/AGENTS.md" }
 "~/.codex/AGENTS.md" = { source = ".agents/AGENTS.md" }
 "~/.gemini/GEMINI.md" = { source = ".agents/AGENTS.md" }
@@ -26,18 +24,24 @@ dotfiles.windows_symlinks = true
 "~/.claude/skills" = { mode = "symlink-each", source = "skills", exclude = ["README.md"] }
 "~/.gemini/config/skills" = { mode = "symlink-each", source = "skills", exclude = ["README.md"] }
 
-# Seed missing keys only so runtime writes from Claude Code and pi stay intact.
+# Seed missing keys so runtime writes stay intact; keep autoMode synced.
 "~/.claude/settings.json/seed" = { source = ".claude/settings.json", merge = "missing" }
+"~/.claude/settings.json/auto-mode" = { source = ".claude/settings.lab.json", merge = true }
 "~/.pi/agent/settings.json/seed" = { source = "pi/settings.seed.json", merge = "missing" }
+
+# OS-specific Git and SSH overlays (included silently when present)
+"~/.config/git/config.macos" = { source = ".config/git/config.macos", variants = [{ os = "macos" }] }
+"~/.config/git/config.linux" = { source = ".config/git/config.linux", variants = [{ os = "linux" }] }
+"~/.ssh/config.macos" = { source = ".ssh/config.macos", variants = [{ os = "macos" }] }
 
 # Unix-only configs (macOS and Linux)
 "~/.tmux.conf" = { source = ".tmux.conf", variants = [{ os = "macos" }, { os = "linux" }] }
 "~/.vimrc" = { source = ".vimrc", variants = [{ os = "macos" }, { os = "linux" }] }
 "~/.config/ghostty/config" = { source = ".config/ghostty/config", variants = [{ os = "macos" }, { os = "linux" }] }
-"~/.ssh/config" = { mode = "template", source = ".ssh/config.tera", permissions = "0600", variants = [{ os = "macos" }, { os = "linux" }] }
+"~/.ssh/config" = { source = ".ssh/config", variants = [{ os = "macos" }, { os = "linux" }] }
+"~/.ssh/config.lab" = { source = ".ssh/config.lab", variants = [{ os = "macos" }, { os = "linux" }] }
 "~/.gnupg/gpg.conf" = { source = ".gnupg/gpg.conf", variants = [{ os = "macos" }, { os = "linux" }] }
 "~/.local/bin" = { mode = "symlink-each", source = ".local/bin", variants = [{ os = "macos" }, { os = "linux" }] }
-"~/.config/git/config.local" = { mode = "template", source = ".config/git/config.local.tera", remove_empty = true, variants = [{ os = "macos" }, { os = "linux" }] }
 "~/.claude/statusline.sh" = { source = ".claude/statusline.sh", variants = [{ os = "macos" }, { os = "linux" }] }
 "~/.pi/agent/AGENTS.md" = { source = ".agents/AGENTS.md", variants = [{ os = "macos" }, { os = "linux" }] }
 "~/.pi/agent/agents" = { mode = "symlink-each", source = ".pi/agent/agents", variants = [{ os = "macos" }, { os = "linux" }] }
@@ -68,22 +72,22 @@ run = [
 ]
 
 [tasks."dotfiles:deploy"]
-description = "Apply the [dotfiles] table and active groups into $HOME, pruning deselected group links"
-run = "mise dotfiles apply --yes --prune"
+description = "Apply the [dotfiles] table into $HOME"
+run = "mise dotfiles apply --yes"
 run_windows = [
   "pwsh -NoProfile -File \"{{config_root}}/windows/deploy-dotfiles.ps1\"",
-  "mise dotfiles apply --yes --prune",
+  "mise dotfiles apply --yes",
 ]
 
 [tasks."dotfiles:plan"]
-description = "Preview dotfile changes, merges, and pruned links without writing"
-run = "mise dotfiles apply --dry-run --prune"
+description = "Preview dotfile changes and JSON merges without writing"
+run = "mise dotfiles apply --dry-run"
 run_windows = [
   "pwsh -NoProfile -File \"{{config_root}}/windows/deploy-dotfiles.ps1\" -DryRun",
-  "mise dotfiles apply --dry-run --prune",
+  "mise dotfiles apply --dry-run",
 ]
 
 [tasks."dotfiles:check"]
-description = "Deploy dotfiles into scratch homes across profiles and verify they converge"
+description = "Deploy dotfiles into a scratch home and verify they converge"
 run = "sh scripts/check.sh"
 run_windows = "pwsh -NoProfile -File \"{{config_root}}/windows/Test-Deployment.ps1\""

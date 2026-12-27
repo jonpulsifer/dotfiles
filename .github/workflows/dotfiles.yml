@@ -21,8 +21,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Install mise
         run: curl -fsSL https://mise.run | MISE_VERSION=${{ matrix.mise }} sh
-      # Applies [dotfiles] and [dotfile_groups] into scratch homes across every profile
-      # with WSL on and off. Fails on missing sources, template errors, mise warnings,
+      # Applies [dotfiles] into a scratch home. Fails on missing sources, mise warnings,
       # broken SSH configs, or non-converging deploys.
       - name: Dotfiles check
         run: |

@@ -20,7 +20,7 @@ function Invoke-MiseDotfiles {
         MISE_TRUSTED_CONFIG_PATHS = "$repo$([IO.Path]::PathSeparator)$scratch"
         MISE_CEILING_PATHS        = Split-Path -Parent $repo
         MISE_OFFLINE              = '1'
-        MISE_ENV                  = ''
+        MISE_ENV                  = $null
         MISE_CONFIG_DIR           = $null
         MISE_DATA_DIR             = $null
         MISE_STATE_DIR            = $null
@@ -47,21 +47,20 @@ function Invoke-MiseDotfiles {
 
 try {
     & $deploy -ScratchHome $scratch -DryRun
-    Invoke-MiseDotfiles @('apply', '--dry-run', '--prune')
+    Invoke-MiseDotfiles @('apply', '--dry-run')
     if (Test-Path -LiteralPath (Join-Path $scratch '.gitconfig')) {
         throw 'Dry run wrote ~/.gitconfig to the scratch home'
     }
 
     & $deploy -ScratchHome $scratch
-    Invoke-MiseDotfiles @('apply', '--yes', '--prune')
+    Invoke-MiseDotfiles @('apply', '--yes')
     Invoke-MiseDotfiles @('status', '--missing')
 
     foreach ($check in @(
             @{ Target = 'Documents\PowerShell\profile.ps1'; Source = 'windows\profile.ps1' }
             @{ Target = '.gitconfig'; Source = 'windows\gitconfig' }
             @{ Target = '.config\powershell\profile.d\00-mise.ps1'; Source = 'windows\profile.d\00-mise.ps1' }
-            @{ Target = '.config\mise\config.work.toml'; Source = 'mise\global.work.toml' }
-            @{ Target = '.config\mise\config.nixos.toml'; Source = 'mise\global.nixos.toml' }
+            @{ Target = '.config\mise\config.toml'; Source = 'mise\global.toml' }
             @{ Target = '.agents\AGENTS.md'; Source = '.agents\AGENTS.md' }
             @{ Target = '.gemini\config\skills\planner\SKILL.md'; Source = 'skills\planner\SKILL.md' }
         )) {
@@ -72,22 +71,22 @@ try {
         }
     }
 
-    foreach ($unixOnly in @('.zshenv', '.vimrc', '.ssh\config')) {
+    foreach ($unixOnly in @('.zshenv', '.vimrc', '.ssh\config', '.config\git\config.macos', '.config\git\config.linux')) {
         if (Test-Path -LiteralPath (Join-Path $scratch $unixOnly)) {
             throw "Unix-only file $unixOnly was deployed on Windows"
         }
     }
 
     $seeded = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
-    if ($seeded.theme -ne 'dark') {
-        throw 'Expected Claude settings seed to merge missing keys'
+    if ($seeded.theme -ne 'dark' -or -not $seeded.autoMode) {
+        throw 'Expected Claude settings seed and autoMode merge'
     }
 
     Set-Content -LiteralPath $settings -Value '{"localOnly":true,"theme":"light"}' -NoNewline
-    Invoke-MiseDotfiles @('apply', '--yes', '--prune')
+    Invoke-MiseDotfiles @('apply', '--yes')
     $preserved = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
-    if (-not $preserved.localOnly -or $preserved.theme -ne 'light') {
-        throw 'Rerun overwrote local Claude settings'
+    if (-not $preserved.localOnly -or $preserved.theme -ne 'light' -or -not $preserved.autoMode) {
+        throw 'Rerun overwrote local Claude settings or dropped autoMode'
     }
 }
 finally {

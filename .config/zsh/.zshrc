@@ -24,11 +24,6 @@ if [[ "$OSTYPE" == darwin* ]]; then
 fi
 path=("$HOME/.local/bin" "$HOME/.bun/bin" $path)
 
-# --- Profile detection ---
-if [[ ",${MISE_ENV:-}," == *,work,* ]]; then
-  export WORK_ENV=1
-fi
-
 # --- History ---
 setopt HIST_IGNORE_SPACE
 

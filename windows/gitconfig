@@ -24,7 +24,6 @@
 	# 1Password installs an app execution alias in
 	# %LOCALAPPDATA%\Microsoft\WindowsApps, which is on PATH by default -- so
 	# this needs no absolute path and no username in it. The WSL side uses the
-	# op-ssh-sign-wsl.exe sibling instead; see
-	# dotfiles/.config/git/config.local.tera.
+	# op-ssh-sign-wsl.exe sibling via dotfiles/.local/bin/git-ssh-sign.
 	program = op-ssh-sign.exe
 	defaultKeyCommand = C:/Windows/System32/OpenSSH/ssh-add.exe -L
