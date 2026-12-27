@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-root="$PWD"
+root="$(pwd -P)"
 ceiling="$(dirname "$root")"
 seed_legacy() {
   mkdir -p "$HOME/old" "$HOME/.local" "$HOME/.config/git" "$HOME/hm/.config/zsh" "$HOME/.config/zsh"

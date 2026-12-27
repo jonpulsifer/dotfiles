@@ -64,7 +64,7 @@ case ",${MISE_ENV:-}," in
       parent="${link%/*}"
       [ "$(cd "$HOME/$parent" && pwd -P)" = "$home/$parent" ] || continue
       target="$(readlink "$HOME/$link")"
-      if [ "$target" = "$PWD/$link" ] ||
+      if [ "$target" = "$(pwd -P)/$link" ] ||
          { [ -n "$previous" ] && [ "$target" = "${previous%/.}/$link" ]; }; then
         retire "$link"
       fi
