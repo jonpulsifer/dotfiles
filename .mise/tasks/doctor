@@ -10,10 +10,10 @@ fail() {
 }
 
 printf 'Profile: %s\n' "${MISE_ENV:-personal}"
-for tool in git zsh ssh ssh-add jq fd rg bat eza fzf delta tmux; do
+for tool in git zsh ssh ssh-add jq fd rg bat eza fzf delta; do
   command -v "$tool" >/dev/null || fail "Missing command: $tool"
 done
-for tool in gitmux git-filter-repo; do
+for tool in tmux gitmux git-filter-repo; do
   command -v "$tool" >/dev/null || printf 'WARN  Optional command missing: %s\n' "$tool"
 done
 
