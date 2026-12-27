@@ -100,7 +100,7 @@ if (-not (Test-Command 'winget')) {
 if (-not $SkipConfiguration) {
     Write-Stage 'Applying the winget configuration (applications and OS settings)'
 
-    $localConfiguration = Join-Path $CheckoutPath 'dotfiles\windows\configuration.winget'
+    $localConfiguration = Join-Path $CheckoutPath 'windows\configuration.winget'
     $temporaryConfiguration = $null
 
     if (Test-Path -LiteralPath $localConfiguration) {
