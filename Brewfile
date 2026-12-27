@@ -13,10 +13,13 @@ brew "fd"
 brew "fzf"
 brew "gh"
 brew "git-delta"
+brew "git-filter-repo"
+brew "gitmux"
 brew "jq"
 brew "pre-commit"
 brew "ripgrep"
 brew "sd"
+brew "tmux"
 brew "uv"
 
 # containers

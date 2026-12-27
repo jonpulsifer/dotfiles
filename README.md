@@ -63,6 +63,12 @@ Set `MISE_ENV` before `bootstrap` to pick what a machine gets. Combine them with
 
 Work repos get the work git identity on every machine, whatever the profile.
 
+From the main checkout on macOS or Linux, run `mise run --skip-tools doctor` with the machine's
+`MISE_ENV` to check deployed links, shell tools, zsh plugins, Git signing settings,
+and SSH agent availability. Missing optional helpers produce warnings. Required
+checks return a nonzero exit code on failure. The task does not sign anything or
+display keys.
+
 ## 🧰 What you get
 
 | | |
