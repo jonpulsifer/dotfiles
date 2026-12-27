@@ -1,0 +1,21 @@
+# Linked as ~/.config/mise/config.nixos.toml. mise reads it when MISE_ENV includes nixos,
+# so tools and zsh plugins already supplied by home-manager (jawn.nix) stay out of `mise install`.
+[settings]
+disable_tools = [
+  "1password-cli",
+  "bat",
+  "btop",
+  "delta",
+  "eza",
+  "fd",
+  "fzf",
+  "gh",
+  "jq",
+  "ripgrep",
+  "sd",
+  "http:zsh-plugin-pure",
+  "http:zsh-plugin-fzf-tab",
+  "http:zsh-plugin-autosuggestions",
+  "http:zsh-plugin-syntax-highlighting",
+  "http:zsh-plugin-kube-ps1",
+]
