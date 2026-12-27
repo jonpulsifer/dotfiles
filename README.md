@@ -19,6 +19,11 @@
 
 ## ⚡ Install
 
+> [!IMPORTANT]
+> On macOS, every `mise run bootstrap` **clears all Dock pins** (apps, files, and folders) and hides recent apps. Finder, Trash, and running apps remain. Bootstrap also turns off Natural scrolling and sets both keyboard repeat sliders to their fastest settings.
+>
+> Run `mise run macos:defaults` to apply just these preferences. Log out and back in if input settings haven't taken effect. Use `mise run dotfiles:deploy` to update links without changing preferences.
+
 <table>
 <tr><th>macOS · Linux</th><th>Windows</th></tr>
 <tr><td>
@@ -77,6 +82,7 @@ flowchart LR
   deploy --> apply["mise dotfiles apply --yes"] --> home[("$HOME")]
   win --> home
   home --> tools["mise install"]
+  tools -- macOS --> prefs["macos:defaults"]
 ```
 
 - `mise.toml` is the single source of truth for macOS, Linux, and Windows (`dotfiles.windows_symlinks = true`), using plain symlinks and OS `variants` — no templates and no `MISE_ENV` profiles. Links point into the checkout you run from, so apply from the main checkout, never a worktree.
