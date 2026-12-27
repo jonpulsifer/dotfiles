@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+#MISE description="Check the deployed workstation without changing it"
+set -eu
+export MISE_OFFLINE=1 MISE_AUTO_INSTALL=0
+
+failed=0
+fail() {
+  printf 'FAIL  %s\n' "$1" >&2
+  failed=1
+}
+
+printf 'Profile: %s\n' "${MISE_ENV:-personal}"
+for tool in git zsh ssh ssh-add jq fd rg bat eza fzf delta; do
+  command -v "$tool" >/dev/null || fail "Missing command: $tool"
+done
+for tool in tmux gitmux git-filter-repo; do
+  command -v "$tool" >/dev/null || printf 'WARN  Optional command missing: %s\n' "$tool"
+done
+
+mise dotfiles status --missing >/dev/null 2>&1 ||
+  fail 'Check missing or changed links with mise dotfiles status'
+case ",${MISE_ENV:-}," in
+  *,lab,*) ;;
+  *)
+    for link in .ssh/config.lab .agents/AGENTS.lab.md; do
+      [[ ! -L "$HOME/$link" ]] || fail "$link is linked outside the lab profile"
+    done
+    ;;
+esac
+
+check_plugin() {
+  local dir="$HOME/.local/share/zsh/plugins/${3:-$1}"
+  if [[ ! -d "$dir" ]]; then
+    dir=$(mise where "http:zsh-plugin-$1" 2>/dev/null) || dir=
+  fi
+  [[ -n "$dir" && -r "$dir/$2" ]] || fail "Missing zsh plugin: $1"
+}
+check_plugin pure prompt_pure_setup
+check_plugin fzf-tab fzf-tab.zsh
+check_plugin autosuggestions zsh-autosuggestions.zsh zsh-autosuggestions
+check_plugin syntax-highlighting zsh-syntax-highlighting.zsh zsh-syntax-highlighting
+check_plugin kube-ps1 kube-ps1.sh
+
+if command -v git >/dev/null; then
+  git_setting() {
+    git config --global --includes --get "$1" 2>/dev/null || true
+  }
+  [[ $(git_setting gpg.format) == ssh && $(git_setting commit.gpgSign) == true &&
+     -n $(git_setting gpg.ssh.defaultKeyCommand) ]] || fail 'Check global Git SSH signing settings'
+
+  signer=$(git_setting gpg.ssh.program)
+  agent=ssh-add
+  if [[ -n "${WSL_DISTRO_NAME:-}" ]]; then
+    agent=/mnt/c/Windows/System32/OpenSSH/ssh-add.exe
+  elif [[ $(uname -s) == Darwin ]]; then
+    export SSH_AUTH_SOCK="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+  else
+    signer=${signer:-ssh-keygen}
+  fi
+  command -v "$signer" >/dev/null || fail 'Git SSH signing program unavailable'
+  "$agent" -L >/dev/null 2>&1 || fail 'SSH signing agent unavailable or has no identities'
+fi
+
+if ((failed)); then exit 1; fi
+echo 'All required workstation checks passed.'
