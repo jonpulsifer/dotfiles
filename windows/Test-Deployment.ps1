@@ -12,11 +12,12 @@ function Invoke-MiseDotfiles {
     $overrides = @{
         HOME                      = $scratch
         USERPROFILE               = $scratch
+        MISE_TILDE_HOME           = $scratch
         XDG_CONFIG_HOME           = Join-Path $scratch '.config'
         XDG_STATE_HOME            = Join-Path $scratch '.local\state'
         XDG_DATA_HOME             = Join-Path $scratch '.local\share'
         XDG_CACHE_HOME            = Join-Path $scratch '.cache'
-        MISE_TRUSTED_CONFIG_PATHS = $repo
+        MISE_TRUSTED_CONFIG_PATHS = "$repo$([IO.Path]::PathSeparator)$scratch"
         MISE_CEILING_PATHS        = Split-Path -Parent $repo
         MISE_OFFLINE              = '1'
         MISE_ENV                  = ''
