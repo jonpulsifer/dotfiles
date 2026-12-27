@@ -37,6 +37,7 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
           grep -rl '^#!/usr/bin/env bash' .local/bin/* | xargs shellcheck
+          shellcheck scripts/*.sh
       # mise's pwsh build wants libicu unless globalization is invariant.
       - name: PSScriptAnalyzer
         if: runner.os == 'Linux'
