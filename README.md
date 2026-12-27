@@ -96,6 +96,9 @@ flowchart LR
 ```
 
 - The `[dotfiles]` table in `mise.toml` links every file into `$HOME`. Links point into the checkout you run from, so run from the main checkout, never a worktree.
+- Preview changes from the main checkout with `mise run --skip-tools dotfiles:plan`. A legacy conflict can limit the preview to the backups needed before mise can plan the remaining changes.
+- To switch profiles, set `MISE_ENV` and rerun `mise run dotfiles:deploy`. Leaving `lab` backs up the two lab links when they point into this checkout or the one linked at `~/.dotfiles`. Local files and unrelated links stay in place.
+- If apply fails, the deploy restores the paths it moved aside. Replacements at those paths go under `partial/` in the reported backup directory. Other files already written by mise may remain.
 - `mise dotfiles apply` never replaces a real file. Read-only copies and directory links from older deploys move to `~/.dotfiles-backup/`. Anything else in the way stops the deploy and is named: move it aside and run again. Never pass `--force`.
 - NixOS activation runs `dotfiles:deploy` from a store copy of this repo, which the infra repo takes as a flake input.
 - Windows keeps its own clone, and no link crosses into WSL. See [Install a Windows desktop](https://wiki.lolwtf.ca/runbooks/install-a-windows-desktop/).

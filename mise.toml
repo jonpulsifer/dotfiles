@@ -68,6 +68,11 @@ description = "Apply the [dotfiles] table into $HOME, moving what older deploys 
 run = "sh scripts/deploy.sh"
 run_windows = "pwsh -NoProfile -File '{{config_root}}/windows/deploy-dotfiles.ps1'"
 
+[tasks."dotfiles:plan"]
+description = "Preview profile changes, backups, and conflicts without writing dotfiles"
+run = "sh scripts/deploy.sh --plan"
+run_windows = "pwsh -NoProfile -File '{{config_root}}/windows/deploy-dotfiles.ps1' -DryRun"
+
 [tasks."dotfiles:check"]
 description = "Deploy the dotfiles into scratch homes, fresh and legacy, under each profile and confirm they converge"
 run = "sh scripts/check.sh"
