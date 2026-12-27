@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Import a repository under its own name, preserving its history.
+set -euo pipefail
+
+if [[ $# != 1 || ! $1 =~ ^[[:alnum:]_][[:alnum:]_.-]*$ ]]; then
+  echo "usage: monorepo-merge <repo-name>" >&2
+  exit 2
+fi
+repo=$1
+top=$(git rev-parse --show-toplevel)
+if [[ ! "$PWD" -ef "$top" || -e "$repo" || -L "$repo" ]]; then
+  echo "Run from the repository root with no existing $repo path." >&2
+  exit 1
+fi
+if ! git diff --quiet || ! git diff --cached --quiet; then
+  echo "Commit local changes before merging." >&2
+  exit 1
+fi
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+gh repo clone "jonpulsifer/$repo" "$scratch/source"
+git -C "$scratch/source" filter-repo --to-subdirectory-filter "$repo"
+git fetch --no-tags "$scratch/source" HEAD
+git merge FETCH_HEAD --allow-unrelated-histories -m "Merge $repo"

@@ -1,0 +1,22 @@
+#!/usr/bin/env zsh
+#MISE description="Time five warm interactive zsh startups and profile the checkout"
+set -eu
+zmodload zsh/datetime
+root=${0:A:h:h:h:h}
+ZDOTDIR=$(mktemp -d)
+export ZDOTDIR
+trap 'rm -rf -- "$ZDOTDIR"' EXIT
+ln -s "$root/.zshenv" "$ZDOTDIR/.zshenv"
+ln -s "$root/.config/zsh/.zshrc" "$ZDOTDIR/.zshrc"
+cd "$HOME"
+# Prime the completion cache in this temporary ZDOTDIR.
+zsh -ic exit >/dev/null
+for i in {1..5}; do
+  start=$EPOCHREALTIME
+  zsh -ic exit >/dev/null
+  printf 'Run %d: %.1f ms\n' "$i" "$(( (EPOCHREALTIME - start) * 1000 ))"
+done
+export BENCH_ROOT="$root"
+printf 'zmodload zsh/zprof\nsource "$BENCH_ROOT/.zshenv"\n' > "$ZDOTDIR/profile"
+mv "$ZDOTDIR/profile" "$ZDOTDIR/.zshenv"
+zsh -ic 'zprof' | sed -n '1,12p'

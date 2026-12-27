@@ -2,10 +2,16 @@
 # Zsh — plugins from mise (http backend, see ~/.config/mise/config.toml) or home-manager + mise
 export ZDOTDIR="${ZDOTDIR:-$HOME/.config/zsh}"
 
+# Keep machine-local interactive settings out of scripts.
+if [[ -r "$HOME/.zshrc" && ! "$HOME/.zshrc" -ef "${(%):-%x}" ]]; then
+  source "$HOME/.zshrc"
+fi
+
 # --- PATH: user scripts first, then mise shims ---
+typeset -U path
 export PATH="$HOME/.local/bin:$HOME/.bun/bin:$PATH"
 if command -v mise >/dev/null 2>&1; then
-  eval "$(mise activate zsh)"
+  (( $+functions[_mise_hook] )) || eval "$(mise activate zsh)"
   export MISE_NODE_COMPILE=false
 fi
 
@@ -27,8 +33,24 @@ if [[ "$OSTYPE" == darwin* ]]; then
   export HOMEBREW_SANDBOX_TEST_NETWORK=deny
   export PATH="/opt/homebrew/Caskroom/google-cloud-sdk/latest/google-cloud-sdk/bin:$PATH"
   export PATH="/opt/homebrew/opt/ruby/bin:$PATH"
-  if command -v gem >/dev/null 2>&1; then
-    export PATH="$(gem env gemdir 2>/dev/null)/bin:$PATH"
+  if [[ -n ${GEM_HOME:-} ]]; then
+    path=("$GEM_HOME/bin" $path)
+  elif (( $+commands[gem] )); then
+    () {
+      local gem=${commands[gem]:A} ruby=${commands[ruby]:A} dir
+      local cache="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/gemdir"
+      local key="$gem:$ruby"
+      if [[ -r $cache && $cache -nt $gem && $cache -nt $ruby ]]; then
+        local cached
+        IFS= read -r cached < "$cache"
+        [[ $cached == "$key:"* ]] && dir=${cached#"$key:"}
+      fi
+      if [[ -z $dir ]]; then
+        dir="$(command gem env gemdir 2>/dev/null)" || return
+        mkdir -p "${cache:h}" && print -r -- "$key:$dir" >| "$cache"
+      fi
+      [[ -n $dir ]] && path=("$dir/bin" $path)
+    }
   fi
 
   [[ -s "/opt/homebrew/Caskroom/google-cloud-sdk/latest/google-cloud-sdk/completion.zsh.inc" ]] && \
@@ -36,7 +58,7 @@ if [[ "$OSTYPE" == darwin* ]]; then
 fi
 
 # --- Profile detection ---
-if [[ "${MISE_ENV:-personal}" == "work" ]]; then
+if [[ ",${MISE_ENV:-}," == *,work,* ]]; then
   export WORK_ENV=1
 fi
 
@@ -74,19 +96,38 @@ ZSH_HIGHLIGHT_STYLES[assign]=none
 
 # --- Zsh plugins ---
 # Prefer home-manager's links on NixOS; other workstations resolve the active mise version.
-zplug() {
-  local plugin="$HOME/.local/share/zsh/plugins/${2:-$1}"
-  if [[ -d "$plugin" ]]; then
-    print -r -- "$plugin"
-  elif (( $+commands[mise] )); then
-    mise where "http:zsh-plugin-$1" 2>/dev/null
+() {
+  local base="$HOME/.local/share/zsh/plugins" name dir
+  local -A plugins
+  local -a missing
+  for name in pure fzf-tab autosuggestions syntax-highlighting kube-ps1; do
+    dir="$base/$name"
+    [[ $name == autosuggestions || $name == syntax-highlighting ]] && dir="$base/zsh-$name"
+    if [[ -d $dir ]]; then
+      plugins[$name]=$dir
+    else
+      missing+=("http:zsh-plugin-$name")
+    fi
+  done
+  if (( $#missing && $+commands[mise] )); then
+    if (( $+commands[jq] )); then
+      while IFS=$'\t' read -r name dir; do
+        [[ -n $plugins[$name] ]] || plugins[$name]=$dir
+      done < <(mise ls --current --installed --json --backend http 2>/dev/null |
+        jq -r 'to_entries[] | select(.key | startswith("http:zsh-plugin-"))
+          | [(.key | ltrimstr("http:zsh-plugin-")), .value[0].install_path] | @tsv')
+    else
+      for name in "${missing[@]}"; do
+        plugins[${name#http:zsh-plugin-}]=$(mise where "$name" 2>/dev/null)
+      done
+    fi
   fi
+  ZPLUG_PURE=$plugins[pure]
+  ZPLUG_FZF_TAB=$plugins[fzf-tab]
+  ZPLUG_AUTOSUGGESTIONS=$plugins[autosuggestions]
+  ZPLUG_SYNTAX_HIGHLIGHTING=$plugins[syntax-highlighting]
+  ZPLUG_KUBE_PS1=$plugins[kube-ps1]
 }
-ZPLUG_PURE="$(zplug pure)"
-ZPLUG_FZF_TAB="$(zplug fzf-tab)"
-ZPLUG_AUTOSUGGESTIONS="$(zplug autosuggestions zsh-autosuggestions)"
-ZPLUG_SYNTAX_HIGHLIGHTING="$(zplug syntax-highlighting zsh-syntax-highlighting)"
-ZPLUG_KUBE_PS1="$(zplug kube-ps1)"
 
 [[ -n "$ZPLUG_KUBE_PS1" ]] && fpath+=("$ZPLUG_KUBE_PS1")
 [[ -n "$ZPLUG_PURE" ]] && fpath+=("$ZPLUG_PURE")
@@ -162,9 +203,7 @@ bindkey "^[[1;5D" backward-word
 [[ -n "${key[Shift-Tab]}" ]] && bindkey -- "${key[Shift-Tab]}"  reverse-menu-complete
 
 # --- Kubernetes prompt + kubecolor (optional) ---
-if command -v kubectl >/dev/null 2>&1 && [[ -n "$ZPLUG_KUBE_PS1" && -r "$ZPLUG_KUBE_PS1/kube-ps1.sh" ]]; then
-  source "$ZPLUG_KUBE_PS1/kube-ps1.sh"
-
+if command -v kubectl >/dev/null 2>&1; then
   # Generate completions on the first Tab, rather than at every shell startup.
   _kubectl() {
     local completion
@@ -174,13 +213,18 @@ if command -v kubectl >/dev/null 2>&1 && [[ -n "$ZPLUG_KUBE_PS1" && -r "$ZPLUG_K
     (( $+functions[_kubectl] )) && _kubectl "$@"
   }
   compdef _kubectl kubectl
-  alias kubectl="kubecolor"
-  compdef kubecolor=kubectl
+  if (( $+commands[kubecolor] )); then
+    alias kubectl="kubecolor"
+    compdef kubecolor=kubectl
+  fi
   compdef k=kubectl
   compdef kube=kubectl
 
-  export KUBE_PS1_PREFIX="" KUBE_PS1_SUFFIX="" KUBE_PS1_SEPARATOR="" KUBE_PS1_SYMBOL_PADDING="true"
-  export RPS1='$(kube_ps1)'
+  if [[ -n $ZPLUG_KUBE_PS1 && -r $ZPLUG_KUBE_PS1/kube-ps1.sh ]]; then
+    source "$ZPLUG_KUBE_PS1/kube-ps1.sh"
+    export KUBE_PS1_PREFIX="" KUBE_PS1_SUFFIX="" KUBE_PS1_SEPARATOR="" KUBE_PS1_SYMBOL_PADDING="true"
+    export RPS1='$(kube_ps1)'
+  fi
 fi
 export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
 
@@ -209,20 +253,3 @@ alias chns='kubens'
 alias kube=kubectl
 alias k=kube
 alias boop='git boop'
-
-# Merge another GitHub repo into the current monorepo as a subdirectory,
-# preserving full history via git-filter-repo. Run from the monorepo root.
-# Usage: monorepo-merge <repo-name>   e.g. monorepo-merge containers
-monorepo-merge() {
-  local repo="$1" top branch
-  [[ -n "$repo" ]] || { echo "usage: monorepo-merge <repo-name>" >&2; return 2; }
-  top="$(pwd)"
-  gh repo clone "jonpulsifer/${repo}" "/tmp/${repo}" || return 1
-  branch="$(git -C "/tmp/${repo}" branch --show-current)"
-  ( cd "/tmp/${repo}" && git filter-repo --to-subdirectory-filter "${repo}" ) || return 1
-  git -C "${top}" remote add "temp-${repo}" "/tmp/${repo}"
-  git -C "${top}" fetch "temp-${repo}"
-  git -C "${top}" merge "temp-${repo}/${branch}" --allow-unrelated-histories -m "Merge ${repo}"
-  git -C "${top}" remote remove "temp-${repo}"
-  rm -rf "/tmp/${repo}"
-}
