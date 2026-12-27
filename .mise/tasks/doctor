@@ -9,36 +9,42 @@ fail() {
   failed=1
 }
 
-printf 'Profile: %s\n' "${MISE_ENV:-personal}"
 for tool in git zsh ssh ssh-add jq fd rg bat eza fzf delta; do
   command -v "$tool" >/dev/null || fail "Missing command: $tool"
 done
-for tool in tmux gitmux git-filter-repo; do
+for tool in tmux git-filter-repo; do
   command -v "$tool" >/dev/null || printf 'WARN  Optional command missing: %s\n' "$tool"
 done
 
 mise dotfiles status --missing >/dev/null 2>&1 ||
   fail 'Check missing or changed links with mise dotfiles status'
-case ",${MISE_ENV:-}," in
-  *,lab,*) ;;
-  *)
-    for link in .ssh/config.lab .agents/AGENTS.lab.md; do
-      [[ ! -L "$HOME/$link" ]] || fail "$link is linked outside the lab profile"
-    done
-    ;;
-esac
+
+if [[ -r "$HOME/.ssh/config" ]]; then
+  ssh -G -F "$HOME/.ssh/config" example.com >/dev/null 2>&1 ||
+    fail 'SSH config failed ssh -G validation'
+fi
 
 check_plugin() {
-  local dir="$HOME/.local/share/zsh/plugins/${3:-$1}"
-  if [[ ! -d "$dir" ]]; then
-    dir=$(mise where "http:zsh-plugin-$1" 2>/dev/null) || dir=
-  fi
+  local hm_base="${XDG_DATA_HOME:-$HOME/.local/share}/zsh/plugins"
+  local mise_base="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/installs"
+  local dir
+  for dir in \
+    "$hm_base/$1" \
+    "$hm_base/zsh-$1" \
+    "$mise_base/http-zsh-plugin-$1/global" \
+    "$mise_base/http-zsh-plugin-$1/latest"
+  do
+    if [[ -r "$dir/$2" ]]; then
+      return 0
+    fi
+  done
+  dir=$(mise where "http:zsh-plugin-$1" 2>/dev/null) || dir=
   [[ -n "$dir" && -r "$dir/$2" ]] || fail "Missing zsh plugin: $1"
 }
 check_plugin pure prompt_pure_setup
 check_plugin fzf-tab fzf-tab.zsh
-check_plugin autosuggestions zsh-autosuggestions.zsh zsh-autosuggestions
-check_plugin syntax-highlighting zsh-syntax-highlighting.zsh zsh-syntax-highlighting
+check_plugin autosuggestions zsh-autosuggestions.zsh
+check_plugin syntax-highlighting zsh-syntax-highlighting.zsh
 check_plugin kube-ps1 kube-ps1.sh
 
 if command -v git >/dev/null; then
@@ -49,6 +55,7 @@ if command -v git >/dev/null; then
      -n $(git_setting gpg.ssh.defaultKeyCommand) ]] || fail 'Check global Git SSH signing settings'
 
   signer=$(git_setting gpg.ssh.program)
+  signer="${signer/#\~/$HOME}"
   agent=ssh-add
   if [[ -n "${WSL_DISTRO_NAME:-}" ]]; then
     agent=/mnt/c/Windows/System32/OpenSSH/ssh-add.exe

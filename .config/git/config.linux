@@ -1,0 +1,3 @@
+[gpg "ssh"]
+	program = ~/.local/bin/git-ssh-sign
+	defaultKeyCommand = "sh -c 'if [ -n \"${WSL_DISTRO_NAME:-}\" ]; then exec /mnt/c/Windows/System32/OpenSSH/ssh-add.exe -L; else exec ssh-add -L; fi'"

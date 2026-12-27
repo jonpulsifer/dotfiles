@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
-function getHostname() {
-  local -r os=$(uname -s)
-  declare -l hostname
-  declare -l domainname
-  if [[ ${os} == "Darwin" ]]; then
-    local -r default_iface=$(netstat -rnf inet | awk '/^default/{print $NF}' | head -n1)
-    hostname=$(hostname | cut -d. -f1)
-    domainname=$(ipconfig getoption "${default_iface}" domain_name)
+getHostname() {
+  local os hostname domainname default_iface
+  os=$(uname -s)
+  if [[ "$os" == "Darwin" ]]; then
+    default_iface=$(netstat -rnf inet | awk '/^default/{print $NF; exit}')
+    hostname=$(hostname -s | tr '[:upper:]' '[:lower:]')
+    domainname=$(ipconfig getoption "${default_iface}" domain_name 2>/dev/null | tr '[:upper:]' '[:lower:]' || true)
   else
-    hostname=$(hostname)
-    domainname=$(domainname)
+    hostname=$(hostname -s | tr '[:upper:]' '[:lower:]')
+    domainname=$(domainname 2>/dev/null | tr '[:upper:]' '[:lower:]' || true)
   fi
 
-  case ${hostname} in
-    cs-*-devshell*) printf "☁️ cloudshell" && exit ;;
+  case "$hostname" in
+    cs-*-devshell*) printf '☁️ cloudshell' && return 0 ;;
   esac
-  case ${domainname} in
-    lolwtf.ca | pirate-musical.ts.net) printf '🏠 %s' "${hostname}" ;;
-    *) printf '🌎 %s' "${hostname}" ;;
+  case "$domainname" in
+    lolwtf.ca | pirate-musical.ts.net) printf '🏠 %s' "$hostname" ;;
+    *) printf '🌎 %s' "$hostname" ;;
   esac
 }
 

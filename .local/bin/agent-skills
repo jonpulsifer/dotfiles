@@ -118,7 +118,7 @@ backfill_skill() {
 
   if [ ! -d "$CANONICAL_DIR/$name" ]; then
     mkdir -p "$CANONICAL_DIR"
-    cp -r "$source" "$CANONICAL_DIR/$name"
+    cp -R "$source" "$CANONICAL_DIR/$name"
     echo -e "  ${GREEN}canonical: imported${RESET}"
   else
     echo -e "  ${DIM}canonical: already exists${RESET}"

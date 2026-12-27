@@ -1,91 +1,93 @@
+[settings]
+dotfiles.root = "{{config_root}}"
+dotfiles.windows_symlinks = true
+
 [dotfiles]
 # Every source is explicit: an implied source writes "./x" link targets that dangle from $HOME.
 "~/.dotfiles" = { source = "." }
 
-"~/.tmux.conf" = { source = ".tmux.conf" }
-"~/.vimrc" = { source = ".vimrc" }
+# Cross-platform configs (macOS, Linux, Windows)
 "~/.config/.bunfig.toml" = { source = ".config/.bunfig.toml" }
-"~/.config/ghostty/config" = { source = ".config/ghostty/config" }
-"~/.ssh/config" = { source = ".ssh/config" }
-"~/.gnupg/gpg.conf" = { source = ".gnupg/gpg.conf" }
 "~/.config/mise/config.toml" = { source = "mise/global.toml" }
-# mise reads config.work.toml only when MISE_ENV includes work.
-"~/.config/mise/config.work.toml" = { source = "mise/global.work.toml" }
-"~/.local/bin" = { mode = "symlink-each", source = ".local/bin" }
 
 "~/.config/git/config" = { source = ".config/git/config" }
 "~/.config/git/config.work" = { source = ".config/git/config.work" }
 "~/.config/git/ignore" = { source = ".config/git/ignore" }
-"~/.config/git/config.local" = { mode = "template", source = ".config/git/config.local.tera", remove_empty = true }
-
-"~/.claude/statusline.sh" = { source = ".claude/statusline.sh" }
 
 "~/.agents/AGENTS.md" = { source = ".agents/AGENTS.md" }
+"~/.agents/AGENTS.lab.md" = { source = ".agents/AGENTS.lab.md" }
 "~/.claude/CLAUDE.md" = { source = ".agents/AGENTS.md" }
 "~/.codex/AGENTS.md" = { source = ".agents/AGENTS.md" }
-"~/.pi/agent/AGENTS.md" = { source = ".agents/AGENTS.md" }
 "~/.gemini/GEMINI.md" = { source = ".agents/AGENTS.md" }
 
 "~/.agents/skills" = { mode = "symlink-each", source = "skills", exclude = ["README.md"] }
 "~/.claude/skills" = { mode = "symlink-each", source = "skills", exclude = ["README.md"] }
 "~/.gemini/config/skills" = { mode = "symlink-each", source = "skills", exclude = ["README.md"] }
 
-"~/.pi/agent/agents" = { mode = "symlink-each", source = ".pi/agent/agents" }
+# Seed missing keys so runtime writes stay intact; keep autoMode synced.
+"~/.claude/settings.json/seed" = { source = ".claude/settings.json", merge = "missing" }
+"~/.claude/settings.json/auto-mode" = { source = ".claude/settings.lab.json", merge = true }
+"~/.pi/agent/settings.json/seed" = { source = "pi/settings.seed.json", merge = "missing" }
 
-"~/.zshenv" = { source = ".zshenv" }
-"~/.config/zsh" = { mode = "symlink-each", source = ".config/zsh" }
+# OS-specific Git and SSH overlays (included silently when present)
+"~/.config/git/config.macos" = { source = ".config/git/config.macos", variants = [{ os = "macos" }] }
+"~/.config/git/config.linux" = { source = ".config/git/config.linux", variants = [{ os = "linux" }] }
+"~/.ssh/config.macos" = { source = ".ssh/config.macos", variants = [{ os = "macos" }] }
 
-# Only the machines that operate the homelab, where MISE_ENV includes lab.
-"~/.agents/AGENTS.lab.md" = { source = ".agents/AGENTS.lab.md", variants = [{ profile = "lab" }] }
-"~/.ssh/config.lab" = { source = ".ssh/config.lab", variants = [{ profile = "lab" }] }
+# Unix-only configs (macOS and Linux)
+"~/.tmux.conf" = { source = ".tmux.conf", variants = [{ os = "macos" }, { os = "linux" }] }
+"~/.vimrc" = { source = ".vimrc", variants = [{ os = "macos" }, { os = "linux" }] }
+"~/.config/ghostty/config" = { source = ".config/ghostty/config", variants = [{ os = "macos" }, { os = "linux" }] }
+"~/.ssh/config" = { source = ".ssh/config", variants = [{ os = "macos" }, { os = "linux" }] }
+"~/.ssh/config.lab" = { source = ".ssh/config.lab", variants = [{ os = "macos" }, { os = "linux" }] }
+"~/.gnupg/gpg.conf" = { source = ".gnupg/gpg.conf", variants = [{ os = "macos" }, { os = "linux" }] }
+"~/.local/bin" = { mode = "symlink-each", source = ".local/bin", variants = [{ os = "macos" }, { os = "linux" }] }
+"~/.claude/statusline.sh" = { source = ".claude/statusline.sh", variants = [{ os = "macos" }, { os = "linux" }] }
+"~/.pi/agent/AGENTS.md" = { source = ".agents/AGENTS.md", variants = [{ os = "macos" }, { os = "linux" }] }
+"~/.pi/agent/agents" = { mode = "symlink-each", source = ".pi/agent/agents", variants = [{ os = "macos" }, { os = "linux" }] }
+"~/.zshenv" = { source = ".zshenv", variants = [{ os = "macos" }, { os = "linux" }] }
+"~/.config/zsh" = { mode = "symlink-each", source = ".config/zsh", variants = [{ os = "macos" }, { os = "linux" }] }
+
+# Windows-only configs (dynamic paths like $PROFILE and Windows Terminal live in windows/deploy-dotfiles.ps1)
+"~/.gitconfig" = { source = "windows/gitconfig", variants = [{ os = "windows" }] }
+"~/.config/powershell/profile.d" = { mode = "symlink-each", source = "windows/profile.d", variants = [{ os = "windows" }] }
 
 [tasks.bootstrap]
-description = "Install the Brewfile on macOS, then link the dotfiles into $HOME"
+description = "Install the Brewfile on macOS, deploy dotfiles into $HOME, and install mise tools"
 run = [
-  "if [ \"$(uname -s)\" = Darwin ] && command -v brew >/dev/null 2>&1; then HOMEBREW_MISE_ENV=\"${MISE_ENV:-}\" brew bundle install --no-upgrade --file '{{config_root}}/Brewfile'; fi",
+  "if [ \"$(uname -s)\" = Darwin ] && command -v brew >/dev/null 2>&1; then brew bundle install --no-upgrade --file '{{config_root}}/Brewfile'; fi",
   "mise run dotfiles:deploy",
+  "mise install",
 ]
 # mise runs run_windows in place of run on Windows.
 run_windows = "mise run bootstrap:windows"
 
 [tasks."bootstrap:windows"]
-description = "Windows bootstrap: install tools and symlink dotfiles"
+description = "Windows bootstrap: symlink dotfiles and install mise tools"
 # The default inline shell on Windows is cmd /c.
 shell = "pwsh -c"
 run = [
-  # On Windows only mise installs the shell tooling.
+  "mise run dotfiles:deploy",
   "mise install",
-  "& '{{config_root}}/windows/deploy-dotfiles.ps1'",
 ]
 
 [tasks."dotfiles:deploy"]
-description = "Apply the [dotfiles] table into $HOME, moving what older deploys leave in the way aside"
-# `mise dotfiles apply` refuses the whole table when a real file sits at a target. Older deploys
-# leave two kinds: read-only copies (mode 444 or 555) from the copy-mode table, and directory
-# links from the symlink script, which symlink-each would write through. Both move into
-# ~/.dotfiles-backup. Anything else in the way stops the deploy and everything moved goes back,
-# so a refused apply leaves $HOME as it was.
-run = "sh scripts/deploy.sh"
-run_windows = "pwsh -NoProfile -File '{{config_root}}/windows/deploy-dotfiles.ps1'"
+description = "Apply the [dotfiles] table into $HOME"
+run = "mise dotfiles apply --yes"
+run_windows = [
+  "pwsh -NoProfile -File \"{{config_root}}/windows/deploy-dotfiles.ps1\"",
+  "mise dotfiles apply --yes",
+]
 
 [tasks."dotfiles:plan"]
-description = "Preview profile changes, backups, and conflicts without writing dotfiles"
-run = "sh scripts/deploy.sh --plan"
-run_windows = "pwsh -NoProfile -File '{{config_root}}/windows/deploy-dotfiles.ps1' -DryRun"
+description = "Preview dotfile changes and JSON merges without writing"
+run = "mise dotfiles apply --dry-run"
+run_windows = [
+  "pwsh -NoProfile -File \"{{config_root}}/windows/deploy-dotfiles.ps1\" -DryRun",
+  "mise dotfiles apply --dry-run",
+]
 
 [tasks."dotfiles:check"]
-description = "Deploy the dotfiles into scratch homes, fresh and legacy, under each profile and confirm they converge"
+description = "Deploy dotfiles into a scratch home and verify they converge"
 run = "sh scripts/check.sh"
-run_windows = "pwsh -NoProfile -File '{{config_root}}/windows/deploy-dotfiles.ps1' -DryRun"
-
-[tasks."pi:setup"]
-description = "Load the mate pi package and seed pi's settings on this workstation"
-# The seed fills only missing keys, so pi's own writes and local edits stay.
-# The package is declared through a relative path from settings.json to
-# ~/.dotfiles/pi/mate so pi loads the live dotfiles checkout dynamically.
-# The package provides pi's extensions, prompts and themes, so the cleanup
-# removes links into dotfiles/.pi/agent and copies of this repo's files from
-# them, and leaves what other tools write there.
-run = "sh scripts/pi-setup.sh"
-# pi's agent directory and the cleanup above assume a POSIX shell.
-run_windows = "echo pi:setup runs on Linux and macOS only 1>&2 & exit 1"
+run_windows = "pwsh -NoProfile -File \"{{config_root}}/windows/Test-Deployment.ps1\""

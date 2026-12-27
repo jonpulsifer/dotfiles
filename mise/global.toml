@@ -1,13 +1,40 @@
 [settings]
 experimental = true
+minimum_release_age = "3d"
 minimum_release_age_excludes = ["claude-code", "codex", "pi"]
+hook_env.chpwd_only = true
+hook_env.cache_ttl = "30s"
 
 [env]
 _.file = { path = '~/.config/mise/secrets.env', redact = true }
 
 [tools]
+# Runtimes & AI agents
 bun = "latest"
+node = "latest"
+claude-code = "latest"
+pi = { version = "latest", lazy = true }
+codex = { version = "latest", lazy = true }
+agy = { version = "latest", lazy = true }
 
+# Core shell & developer CLI tools (cross-platform; NixOS can drop duplicates via ~/.config/mise/conf.d/)
+bat = "latest"
+# aqua:aristocratos/btop publishes Linux builds only; macOS gets btop from Brewfile.
+btop = { version = "latest", os = ["linux"] }
+delta = "latest"
+eza = "latest"
+fd = "latest"
+fzf = "latest"
+gh = "latest"
+jq = "latest"
+pre-commit = { version = "latest", lazy = true }
+ripgrep = "latest"
+sd = "latest"
+uv = "latest"
+
+# Cloud, secrets & Kubernetes (lazy-loaded)
+1password-cli = { version = "latest", lazy = true }
+gcloud = { version = "latest", lazy = true }
 kubectl = { version = "latest", lazy = true }
 helm = { version = "latest", lazy = true }
 k9s = { version = "latest", lazy = true }
@@ -16,28 +43,8 @@ kubectx = { version = "latest", lazy = true }
 kubens = { version = "latest", lazy = true }
 "github:cloudnative-pg/cloudnative-pg" = { version = "latest", exe = "kubectl-cnpg", lazy = true, lazy_bins = ["kubectl-cnpg"] }
 kubelogin = { version = "latest", lazy = true }
-claude-code = "latest"
-pi = "latest"
-gh = "latest"
-node = "latest"
 
-# Homebrew and home-manager supply these on macOS and NixOS, so mise installs them
-# on Windows only. btop has no Windows build.
-bat = { version = "latest", os = ["windows"] }
-delta = { version = "latest", os = ["windows"] }
-eza = { version = "latest", os = ["windows"] }
-fd = { version = "latest", os = ["windows"] }
-fzf = { version = "latest", os = ["windows"] }
-jq = { version = "latest", os = ["windows"] }
-ripgrep = { version = "latest", os = ["windows"] }
-sd = { version = "latest", os = ["windows"] }
-zoxide = { version = "latest", os = ["windows"] }
-codex = { version = "latest", lazy = true }
-gcloud = { version = "latest", lazy = true }
-1password-cli = { version = "latest", lazy = true }
-agy = { version = "latest", lazy = true }
-
-# zsh plugins for this repo's .zshrc; home-manager's .zshrc brings its own
+# Zsh plugins for .config/zsh/.zshrc (NixOS hosts get these from home-manager)
 [tools."http:zsh-plugin-pure"]
 # renovate: datasource=github-tags depName=sindresorhus/pure
 version = "1.27.1"
