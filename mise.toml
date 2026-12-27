@@ -64,7 +64,7 @@ run = [
 run_windows = "mise run bootstrap:windows"
 
 [tasks."macos:defaults"]
-description = "Disable Natural scrolling, maximize key repeat, and clear Dock pins and recents"
+description = "Set scrolling, keyboard repeat and menu bar preferences, clear Dock pins and hide recents"
 run = "sh scripts/macos-defaults.sh"
 
 [tasks."bootstrap:windows"]

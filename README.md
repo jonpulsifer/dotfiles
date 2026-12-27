@@ -20,9 +20,11 @@
 ## ⚡ Install
 
 > [!IMPORTANT]
-> On macOS, every `mise run bootstrap` **clears all Dock pins** (apps, files, and folders) and hides recent apps. Finder, Trash, and running apps remain. Bootstrap also turns off Natural scrolling and sets both keyboard repeat sliders to their fastest settings.
+> On macOS, every `mise run bootstrap` **clears all Dock pins** (apps, files, and folders) and hides recent apps. Finder, Trash, and running apps remain.
 >
-> Run `mise run macos:defaults` to apply just these preferences. Log out and back in if input settings haven't taken effect. Use `mise run dotfiles:deploy` to update links without changing preferences.
+> Bootstrap also turns off Natural scrolling and sets both keyboard repeat sliders to their fastest settings. The menu bar shows Sound and battery percentage and hides the Spotlight icon. You can still open Spotlight with ⌘Space.
+>
+> Run `mise run macos:defaults` to apply just these preferences. Log out and back in if any changes haven't taken effect. Use `mise run dotfiles:deploy` to update links without changing preferences.
 
 <table>
 <tr><th>macOS · Linux</th><th>Windows</th></tr>
