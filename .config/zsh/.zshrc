@@ -1,24 +1,14 @@
-# shellcheck shell=bash
-# Zsh — plugins from mise (http backend, see ~/.config/mise/config.toml) or home-manager + mise
-export ZDOTDIR="${ZDOTDIR:-$HOME/.config/zsh}"
+# Zsh — plugins from home-manager (NixOS) or mise (http backend, see ~/.config/mise/config.toml)
 
-# Keep machine-local interactive settings out of scripts.
-if [[ -r "$HOME/.zshrc" && ! "$HOME/.zshrc" -ef "${(%):-%x}" ]]; then
-  source "$HOME/.zshrc"
-fi
-
-# --- PATH: user scripts first, then mise shims ---
+# --- PATH & macOS Homebrew (static env, zero fork; user bins stay ahead of Homebrew) ---
 typeset -U path
-export PATH="$HOME/.local/bin:$HOME/.bun/bin:$PATH"
-if command -v mise >/dev/null 2>&1; then
-  (( $+functions[_mise_hook] )) || eval "$(mise activate zsh)"
-  export MISE_NODE_COMPILE=false
-fi
-
 if [[ "$OSTYPE" == darwin* ]]; then
-  # Homebrew — all macOS hosts
-  if [[ -x /opt/homebrew/bin/brew ]]; then
-    eval "$(/opt/homebrew/bin/brew shellenv)"
+  if [[ -d /opt/homebrew ]]; then
+    export HOMEBREW_PREFIX="/opt/homebrew"
+    export HOMEBREW_CELLAR="/opt/homebrew/Cellar"
+    export HOMEBREW_REPOSITORY="/opt/homebrew"
+    export INFOPATH="/opt/homebrew/share/info:${INFOPATH:-}"
+    path=(/opt/homebrew/bin /opt/homebrew/sbin $path)
   fi
 
   # Homebrew hardening + ergonomics
@@ -31,31 +21,8 @@ if [[ "$OSTYPE" == darwin* ]]; then
   # Network-isolated sandbox for postinstall/test (no-op until Homebrew 5.2.0)
   export HOMEBREW_SANDBOX_POSTINSTALL_NETWORK=deny
   export HOMEBREW_SANDBOX_TEST_NETWORK=deny
-  export PATH="/opt/homebrew/Caskroom/google-cloud-sdk/latest/google-cloud-sdk/bin:$PATH"
-  export PATH="/opt/homebrew/opt/ruby/bin:$PATH"
-  if [[ -n ${GEM_HOME:-} ]]; then
-    path=("$GEM_HOME/bin" $path)
-  elif (( $+commands[gem] )); then
-    () {
-      local gem=${commands[gem]:A} ruby=${commands[ruby]:A} dir
-      local cache="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/gemdir"
-      local key="$gem:$ruby"
-      if [[ -r $cache && $cache -nt $gem && $cache -nt $ruby ]]; then
-        local cached
-        IFS= read -r cached < "$cache"
-        [[ $cached == "$key:"* ]] && dir=${cached#"$key:"}
-      fi
-      if [[ -z $dir ]]; then
-        dir="$(command gem env gemdir 2>/dev/null)" || return
-        mkdir -p "${cache:h}" && print -r -- "$key:$dir" >| "$cache"
-      fi
-      [[ -n $dir ]] && path=("$dir/bin" $path)
-    }
-  fi
-
-  [[ -s "/opt/homebrew/Caskroom/google-cloud-sdk/latest/google-cloud-sdk/completion.zsh.inc" ]] && \
-    source "/opt/homebrew/Caskroom/google-cloud-sdk/latest/google-cloud-sdk/completion.zsh.inc"
 fi
+path=("$HOME/.local/bin" "$HOME/.bun/bin" $path)
 
 # --- Profile detection ---
 if [[ ",${MISE_ENV:-}," == *,work,* ]]; then
@@ -67,7 +34,6 @@ setopt HIST_IGNORE_SPACE
 
 # --- Early zstyles (before prompt/plugins) ---
 setopt TRANSIENT_RPROMPT
-zstyle ':autocomplete:tab:*' fzf-completion
 zstyle ':prompt:pure:prompt:success' color cyan
 
 # --- Syntax highlighting colors (zsh-syntax-highlighting) ---
@@ -94,34 +60,25 @@ ZSH_HIGHLIGHT_STYLES[dollar-double-quoted-argument]=fg=009
 ZSH_HIGHLIGHT_STYLES[back-double-quoted-argument]=fg=009
 ZSH_HIGHLIGHT_STYLES[assign]=none
 
-# --- Zsh plugins ---
-# Prefer home-manager's links on NixOS; other workstations resolve the active mise version.
+# --- Zsh plugins (zero-fork lookup: home-manager on NixOS, then mise install symlinks) ---
 () {
-  local base="$HOME/.local/share/zsh/plugins" name dir
+  local hm_base="${XDG_DATA_HOME:-$HOME/.local/share}/zsh/plugins"
+  local mise_base="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/installs"
+  local name dir
   local -A plugins
-  local -a missing
   for name in pure fzf-tab autosuggestions syntax-highlighting kube-ps1; do
-    dir="$base/$name"
-    [[ $name == autosuggestions || $name == syntax-highlighting ]] && dir="$base/zsh-$name"
-    if [[ -d $dir ]]; then
-      plugins[$name]=$dir
-    else
-      missing+=("http:zsh-plugin-$name")
-    fi
+    for dir in \
+      "$hm_base/$name" \
+      "$hm_base/zsh-$name" \
+      "$mise_base/http-zsh-plugin-$name/global" \
+      "$mise_base/http-zsh-plugin-$name/latest"
+    do
+      if [[ -d $dir ]]; then
+        plugins[$name]=$dir
+        break
+      fi
+    done
   done
-  if (( $#missing && $+commands[mise] )); then
-    if (( $+commands[jq] )); then
-      while IFS=$'\t' read -r name dir; do
-        [[ -n $plugins[$name] ]] || plugins[$name]=$dir
-      done < <(mise ls --current --installed --json --backend http 2>/dev/null |
-        jq -r 'to_entries[] | select(.key | startswith("http:zsh-plugin-"))
-          | [(.key | ltrimstr("http:zsh-plugin-")), .value[0].install_path] | @tsv')
-    else
-      for name in "${missing[@]}"; do
-        plugins[${name#http:zsh-plugin-}]=$(mise where "$name" 2>/dev/null)
-      done
-    fi
-  fi
   ZPLUG_PURE=$plugins[pure]
   ZPLUG_FZF_TAB=$plugins[fzf-tab]
   ZPLUG_AUTOSUGGESTIONS=$plugins[autosuggestions]
@@ -133,8 +90,24 @@ ZSH_HIGHLIGHT_STYLES[assign]=none
 [[ -n "$ZPLUG_PURE" ]] && fpath+=("$ZPLUG_PURE")
 [[ -d /opt/homebrew/share/zsh/site-functions ]] && fpath[1,0]="/opt/homebrew/share/zsh/site-functions"
 
+# Run compinit at top-level scope (never inside a function, or `_comps` stays local)
+# before mise activation so mise reuses `_comps` instead of running uncached `compinit -i`.
 if (( ! $+_comps )); then
-  autoload -Uz compinit && compinit -C
+  autoload -Uz compinit
+  _zcompdump="${ZDOTDIR:-$HOME/.config/zsh}/.zcompdump"
+  _zcomp_stale=(${_zcompdump}(N.mh+24))
+  if [[ -r $_zcompdump ]] && (( ! $#_zcomp_stale )); then
+    compinit -C -d "$_zcompdump"
+  else
+    compinit -i -d "$_zcompdump"
+    touch "$_zcompdump"
+  fi
+  unset _zcompdump _zcomp_stale
+fi
+
+# Activate mise after PATH and compinit so PATH stays stable across the first prompt.
+if (( $+commands[mise] )); then
+  (( $+functions[_mise_hook] )) || eval "$(mise activate zsh)"
 fi
 
 # Order: autosuggestions → fzf-tab → pure prompt → syntax-highlighting (must be last)
@@ -167,9 +140,18 @@ export FZF_CTRL_T_OPTS="--preview 'bat --style=numbers --color=always --line-ran
 # Alt-C (cd into dir): eza tree preview; fd lists dirs (respects .gitignore)
 export FZF_ALT_C_COMMAND="fd --type d --exclude .git 2>/dev/null || find . -type d"
 export FZF_ALT_C_OPTS="--preview 'eza --tree --level=2 --color=always {} 2>/dev/null' --bind 'ctrl-/:toggle-preview'"
-if command -v fzf >/dev/null 2>&1; then
-  # shellcheck disable=SC1090
-  source <(fzf --zsh 2>/dev/null) || true
+if (( $+commands[fzf] )); then
+  () {
+    local fzf_bin=${commands[fzf]:A}
+    local cache="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/fzf.zsh"
+    local header=""
+    [[ -r $cache ]] && IFS= read -r header < "$cache"
+    if [[ $header != "# $fzf_bin" || $fzf_bin -nt $cache ]]; then
+      mkdir -p "${cache:h}"
+      { print -r -- "# $fzf_bin"; command fzf --zsh 2>/dev/null; } >| "$cache" || return
+    fi
+    source "$cache"
+  }
 fi
 
 # --- Keybindings (vim/emacs hybrid) ---
@@ -203,16 +185,18 @@ bindkey "^[[1;5D" backward-word
 [[ -n "${key[Shift-Tab]}" ]] && bindkey -- "${key[Shift-Tab]}"  reverse-menu-complete
 
 # --- Kubernetes prompt + kubecolor (optional) ---
-if command -v kubectl >/dev/null 2>&1; then
-  # Generate completions on the first Tab, rather than at every shell startup.
-  _kubectl() {
-    local completion
-    completion="$(command kubectl completion zsh)" || return
-    unfunction _kubectl
-    eval "$completion"
-    (( $+functions[_kubectl] )) && _kubectl "$@"
-  }
-  compdef _kubectl kubectl
+if (( $+commands[kubectl] )); then
+  # Generate completions on the first Tab if mise did not already register them.
+  if (( ! $+functions[_kubectl] )); then
+    _kubectl() {
+      local completion
+      completion="$(command kubectl completion zsh)" || return
+      unfunction _kubectl
+      eval "$completion"
+      (( $+functions[_kubectl] )) && _kubectl "$@"
+    }
+    compdef _kubectl kubectl
+  fi
   if (( $+commands[kubecolor] )); then
     alias kubectl="kubecolor"
     compdef kubecolor=kubectl
@@ -241,7 +225,7 @@ logs() {
       --preview 'kubectl logs --follow --all-containers --tail=10000 --namespace {1} {2}' "$@"
 }
 
-# --- Aliases (from former basic.nix) ---
+# --- Aliases ---
 alias ls='eza'
 alias ll='eza -l'
 alias la='eza -la'
@@ -253,3 +237,10 @@ alias chns='kubens'
 alias kube=kubectl
 alias k=kube
 alias boop='git boop'
+
+# Machine-local interactive overrides (kept out of ~/.zshrc so tool installers
+# appending to ~/.zshrc cannot hijack startup order or double-activate mise).
+for _local_rc in "${ZDOTDIR:-$HOME/.config/zsh}/.zshrc.local" "$HOME/.zshrc.local"; do
+  [[ -r $_local_rc ]] && source "$_local_rc"
+done
+unset _local_rc
