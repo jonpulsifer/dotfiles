@@ -53,12 +53,12 @@ dotfiles.windows_symlinks = true
 "~/.config/powershell/profile.d" = { mode = "symlink-each", source = "windows/profile.d", variants = [{ os = "windows" }] }
 
 [tasks.bootstrap]
-description = "Deploy dotfiles, install tools, and apply macOS defaults (clears Dock pins)"
+description = "Deploy dotfiles, install tools, and configure macOS defaults (clears Dock pins) and Touch ID for sudo"
 run = [
   "if [ \"$(uname -s)\" = Darwin ] && command -v brew >/dev/null 2>&1; then brew bundle install --no-upgrade --file '{{config_root}}/Brewfile'; fi",
   "mise run dotfiles:deploy",
   "mise install",
-  "if [ \"$(uname -s)\" = Darwin ]; then mise run macos:defaults; fi",
+  "if [ \"$(uname -s)\" = Darwin ]; then mise run macos:defaults && mise run macos:touchid; fi",
 ]
 # mise runs run_windows in place of run on Windows.
 run_windows = "mise run bootstrap:windows"
@@ -66,6 +66,10 @@ run_windows = "mise run bootstrap:windows"
 [tasks."macos:defaults"]
 description = "Set scrolling, keyboard repeat and menu bar preferences, clear Dock pins and hide recents"
 run = "sh scripts/macos-defaults.sh"
+
+[tasks."macos:touchid"]
+description = "Enable Touch ID for sudo using Apple's sudo_local template"
+run = "sh scripts/macos-touchid.sh"
 
 [tasks."bootstrap:windows"]
 description = "Windows bootstrap: symlink dotfiles and install mise tools"
