@@ -65,7 +65,18 @@ if command -v git >/dev/null; then
     signer=${signer:-ssh-keygen}
   fi
   command -v "$signer" >/dev/null || fail 'Git SSH signing program unavailable'
-  "$agent" -L >/dev/null 2>&1 || fail 'SSH signing agent unavailable or has no identities'
+  agent_keys=$("$agent" -L 2>/dev/null | tr -d '\r') || agent_keys=
+  if [[ -z $agent_keys ]]; then
+    fail 'SSH signing agent unavailable or has no identities'
+  else
+    signing_key=$(git_setting user.signingkey)
+    if [[ -n $signing_key ]]; then
+      signing_key_match=$(awk '{print $1 " " $2}' <<<"$signing_key")
+      if ! grep -Fqx -- "$signing_key_match" <(awk '{print $1 " " $2}' <<<"$agent_keys"); then
+        fail 'Configured user.signingkey is not loaded in the SSH signing agent (check ~/.config/git/config.local)'
+      fi
+    fi
+  fi
 fi
 
 if ((failed)); then exit 1; fi
